@@ -268,6 +268,8 @@ function findParentFolder(nodes: TreeNode[], childId: string): TreeFolder | null
 interface FolderStore {
   folders: TreeNode[];
   activeNodeId: string | null;
+  /** When false, folder tree syncs with tabs but arrow keys do not navigate the tree. */
+  folderKeyboardNav: boolean;
   contextMenu: { nodeId: string; x: number; y: number } | null;
   pendingRenameNodeId: string | null;
 
@@ -292,6 +294,7 @@ interface FolderStore {
   toggleFolderSubtreeCollapse: (id: string) => void;
   cloneNode: (id: string) => void;
   setActiveNode: (id: string | null) => void;
+  setFolderKeyboardNav: (enabled: boolean) => void;
   revealNode: (id: string | null) => void;
   loadRequest: (id: string) => HttpRequest | null;
   openContextMenu: (nodeId: string, x: number, y: number) => void;
@@ -307,6 +310,7 @@ interface FolderStore {
 export const useFolderStore = create<FolderStore>((set, get) => ({
   folders: [],
   activeNodeId: null,
+  folderKeyboardNav: false,
   contextMenu: null,
   pendingRenameNodeId: null,
 
@@ -612,22 +616,36 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     );
   },
 
-  setActiveNode: (activeNodeId) => set({ activeNodeId }),
+  setActiveNode: (activeNodeId) => set({ activeNodeId, folderKeyboardNav: true }),
+
+  setFolderKeyboardNav: (folderKeyboardNav) => set({ folderKeyboardNav }),
 
   revealNode: (nodeId) =>
     set((state) => {
-      if (!nodeId) {
-        return state.activeNodeId === null ? state : { activeNodeId: null };
+      let nextActiveId: string | null = null;
+      let nextFolders = state.folders;
+
+      if (nodeId) {
+        const { node } = findNode(state.folders, nodeId);
+        if (node) {
+          nextActiveId = nodeId;
+          nextFolders = expandPathToNode(state.folders, nodeId);
+        }
       }
-      const { node } = findNode(state.folders, nodeId);
-      if (!node) {
-        return state.activeNodeId === null ? state : { activeNodeId: null };
-      }
-      const folders = expandPathToNode(state.folders, nodeId);
-      if (state.activeNodeId === nodeId && folders === state.folders) {
+
+      if (
+        state.activeNodeId === nextActiveId &&
+        nextFolders === state.folders &&
+        !state.folderKeyboardNav
+      ) {
         return state;
       }
-      return { activeNodeId: nodeId, folders };
+
+      return {
+        activeNodeId: nextActiveId,
+        folders: nextFolders,
+        folderKeyboardNav: false,
+      };
     }),
 
   loadRequest: (id) => {

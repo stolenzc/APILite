@@ -482,16 +482,34 @@ function ContextMenu({ nodeId, isFolder, onStartRename }: { nodeId: string; isFo
 
 export default function FolderSidebar() {
   const folderSidebarWidth = useSettingsStore((s) => s.folderSidebarWidth);
-  const { folders, addFolder, toggleAllFoldersCollapse, activeNodeId, revealNode } = useFolderStore();
+  const { folders, addFolder, toggleAllFoldersCollapse, activeNodeId, revealNode, setFolderKeyboardNav } = useFolderStore();
   const focusFolderSearch = useSettingsStore((s) => s.shortcuts.focusFolderSearch);
   const activeTabRequestNodeId = useStore(
     (s) => s.tabs.find((t) => t.id === s.activeTabId)?.requestNodeId ?? null,
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     revealNode(activeTabRequestNodeId);
   }, [activeTabRequestNodeId, revealNode]);
+
+  useEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      setFolderKeyboardNav(sidebar.contains(target));
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, [setFolderKeyboardNav]);
+
+  const handleSidebarMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    setFolderKeyboardNav(true);
+  }, [setFolderKeyboardNav]);
 
   const visibleFolders = useMemo(
     () => filterFolderTree(folders, searchQuery),
@@ -522,6 +540,9 @@ export default function FolderSidebar() {
 
       // When typing in other inputs, don't steal arrows/enter.
       if (isTypingTarget && !isSearchInput) return;
+
+      const folderKeyboardNav = useFolderStore.getState().folderKeyboardNav;
+      if (!folderKeyboardNav && !isSearchInput) return;
 
       const list = keyboardList;
       if (list.length === 0) return;
@@ -631,8 +652,10 @@ export default function FolderSidebar() {
 
   return (
     <aside
+      ref={sidebarRef}
       className="sidebar"
       style={{ width: folderSidebarWidth, minWidth: folderSidebarWidth }}
+      onMouseDown={handleSidebarMouseDown}
     >
       <section className="sidebar-section sidebar-section-folders">
         <div className="sidebar-section-header">
