@@ -88,7 +88,7 @@ interface AppState {
   syncUrlFromParams: () => void;
   updateParam: (index: number, field: 'key' | 'value' | 'enabled', val: string | boolean) => void;
   removeParam: (index: number) => void;
-  updateHeader: (index: number, field: 'key' | 'value' | 'enabled', val: string | boolean) => void;
+  updateHeader: (index: number, field: 'key' | 'value' | 'enabled' | 'note', val: string | boolean) => void;
   removeHeader: (index: number) => void;
   setBodyType: (bodyType: HttpRequest['bodyType']) => void;
   setRawContentType: (rawContentType: RawContentType) => void;
@@ -397,7 +397,7 @@ export const useStore = create<AppState>((set, get) => ({
     return withRequestUpdate(state, { ...req, params, url: urlWithParams(req.url, params) });
   }),
 
-  updateHeader: (index: number, field: 'key' | 'value' | 'enabled', val: string | boolean) => set(state => {
+  updateHeader: (index: number, field: 'key' | 'value' | 'enabled' | 'note', val: string | boolean) => set(state => {
     const req = activeRequest(state);
     if (!req) return state;
     const headers = withTrailingEmptyRow(

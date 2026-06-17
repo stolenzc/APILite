@@ -167,14 +167,15 @@ export default function HeadersTab() {
       : null;
 
   return (
-    <KvTableWrap>
+    <KvTableWrap withNoteCol>
       <table className="kv-table">
-        <KvTableColGroup />
+        <KvTableColGroup withNoteCol />
         <thead>
           <tr>
             <th />
             <th>{t('kv.key')}</th>
             <th>{t('kv.value')}</th>
+            <th>{t('kv.note')}</th>
             <th />
           </tr>
         </thead>
@@ -232,6 +233,13 @@ export default function HeadersTab() {
                     if (envSuggestRow !== i) setActiveValueRow(i);
                   }}
                   onKeyDown={(e) => handleValueKeyDown(e, i)}
+                />
+              </td>
+              <td className="kv-table-note-cell">
+                <input
+                  type="text"
+                  value={h.note ?? ''}
+                  onChange={(e) => updateHeader(i, 'note', e.target.value)}
                 />
               </td>
               <td>

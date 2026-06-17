@@ -7,6 +7,16 @@ function canonicalizeKeyValues(rows: KeyValue[]): KeyValue[] {
     .map((r) => ({ key: r.key, value: r.value, enabled: r.enabled }));
 }
 
+function canonicalizeHeaders(rows: KeyValue[]): KeyValue[] {
+  return rows
+    .filter((r) => !isKeyValueRowEmpty(r))
+    .map((r) => {
+      const out: KeyValue = { key: r.key, value: r.value, enabled: r.enabled };
+      if (r.note?.trim()) out.note = r.note;
+      return out;
+    });
+}
+
 function canonicalizeFormFields(rows: FormField[]): FormField[] {
   return rows
     .filter((r) => !isFormFieldRowEmpty(r))
@@ -62,7 +72,7 @@ export function canonicalizeRequest(req: HttpRequest): string {
     method: req.method,
     url: req.url,
     params: canonicalizeKeyValues(req.params),
-    headers: canonicalizeKeyValues(req.headers),
+    headers: canonicalizeHeaders(req.headers),
     bodyType: req.bodyType,
     rawContentType: req.rawContentType,
     body: req.body,

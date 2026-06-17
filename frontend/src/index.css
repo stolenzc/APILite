@@ -1307,6 +1307,7 @@ body {
 /* KV Table (params / headers / body forms) */
 .kv-table-wrap {
   --kv-key-col-width: 20ch;
+  --kv-note-col-width: 16ch;
   position: relative;
   margin: 8px 12px;
   border: 1px solid var(--kv-table-border-strong);
@@ -1324,9 +1325,16 @@ body {
   bottom: 0;
   z-index: 2;
   width: 7px;
-  margin-left: -3px;
   cursor: col-resize;
   touch-action: none;
+}
+
+.kv-table-col-resizer:not(.kv-table-col-resizer--note) {
+  margin-left: -3px;
+}
+
+.kv-table-col-resizer--note {
+  margin-right: -3px;
 }
 
 .kv-table-col-resizer::after {
@@ -1362,6 +1370,10 @@ body {
 
 .kv-table .kv-col-value {
   width: auto;
+}
+
+.kv-table .kv-col-note {
+  width: var(--kv-note-col-width);
 }
 
 .kv-table th,
@@ -1404,6 +1416,7 @@ body {
 
 /* Editable cells: single horizontal inset; content fills row height */
 .kv-table tbody td:has(.env-var-field),
+.kv-table tbody td.kv-table-note-cell,
 .kv-table tbody td:has(> select),
 .kv-table tbody td:has(> .kv-table-select),
 .kv-table tbody td:has(> .body-file-cell) {
@@ -1424,6 +1437,7 @@ body {
 }
 
 .kv-table tbody td:has(.env-var-field):focus-within,
+.kv-table tbody td.kv-table-note-cell:focus-within,
 .kv-table tbody td:has(> select):focus-within,
 .kv-table tbody td:has(> .kv-table-select):focus-within {
   position: relative;
@@ -1432,6 +1446,7 @@ body {
 }
 
 .kv-table tbody td:has(.env-var-field):focus-within::after,
+.kv-table tbody td.kv-table-note-cell:focus-within::after,
 .kv-table tbody td:has(> select):focus-within::after,
 .kv-table tbody td:has(> .kv-table-select):focus-within::after {
   content: '';
@@ -1451,6 +1466,7 @@ body {
 }
 
 .kv-table tbody tr:hover td:has(.env-var-field):focus-within,
+.kv-table tbody tr:hover td.kv-table-note-cell:focus-within,
 .kv-table tbody tr:hover td:has(> select):focus-within,
 .kv-table tbody tr:hover td:has(> .kv-table-select):focus-within {
   background: var(--kv-cell-focus-bg);

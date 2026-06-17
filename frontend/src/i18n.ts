@@ -93,6 +93,7 @@ const messages: Record<Locale, Record<string, string>> = {
 
     'kv.key': 'Key',
     'kv.value': 'Value',
+    'kv.note': 'Notes',
     'kv.remove': 'Remove',
 
     // Body
@@ -327,6 +328,7 @@ const messages: Record<Locale, Record<string, string>> = {
 
     'kv.key': '键',
     'kv.value': '值',
+    'kv.note': '备注',
     'kv.remove': '移除',
 
     // Body

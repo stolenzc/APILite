@@ -2,6 +2,8 @@ export interface KeyValue {
   key: string;
   value: string;
   enabled: boolean;
+  /** Local-only note for headers; not sent with the request. */
+  note?: string;
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
