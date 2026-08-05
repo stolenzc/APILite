@@ -132,8 +132,24 @@ const monoInputStyle: React.CSSProperties = {
 };
 
 function focusEnvInput(e: React.MouseEvent<HTMLInputElement>) {
-  e.preventDefault();
-  e.currentTarget.focus({ preventScroll: true });
+  const input = e.currentTarget;
+  if (document.activeElement !== input) {
+    // Not yet focused: take focus without scrolling the container, then
+    // manually scroll the input into view within its scrollable ancestor.
+    e.preventDefault();
+    input.focus({ preventScroll: true });
+    const scrollRoot = input.closest('.env-matrix-scroll-inner') ?? input.closest('.env-matrix-scroll');
+    if (scrollRoot) {
+      const outer = scrollRoot.closest('.env-matrix-scroll');
+      scrollRoot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (outer && outer !== scrollRoot) {
+        outer.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    } else {
+      input.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  // If already focused, let the browser handle caret positioning normally.
 }
 
 type EnvCtxMenu =

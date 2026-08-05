@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store/useStore';
 import { useSettingsStore } from '../store/useSettings';
@@ -69,14 +69,136 @@ export default function TabBar() {
     scrollActiveTabIntoView();
   }, [activeTabId, tabIdsKey, folderSidebarOpen, folderSidebarWidth, scrollActiveTabIntoView]);
 
+  // Flag: user is manually scrolling (drag or wheel). While true, the
+  // ResizeObserver must NOT auto-scroll back to the active tab, otherwise
+  // the overflow indicator appearing/disappearing (which narrows the
+  // container) would fight the user's scroll.
+  const userScrollingRef = useRef(false);
+  const userScrollingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const markUserScrolling = useCallback(() => {
+    userScrollingRef.current = true;
+    if (userScrollingTimer.current) clearTimeout(userScrollingTimer.current);
+    userScrollingTimer.current = setTimeout(() => {
+      userScrollingRef.current = false;
+      userScrollingTimer.current = null;
+    }, 150);
+  }, []);
+
   useLayoutEffect(() => {
     const container = scrollRef.current;
     if (!container || !activeTabId) return;
 
-    const ro = new ResizeObserver(() => scrollActiveTabIntoView());
+    const ro = new ResizeObserver(() => {
+      if (userScrollingRef.current) return;
+      scrollActiveTabIntoView();
+    });
     ro.observe(container);
     return () => ro.disconnect();
   }, [activeTabId, scrollActiveTabIntoView]);
+
+  // Track how many tabs are hidden off-screen on each side.
+  const [hiddenLeft, setHiddenLeft] = useState(0);
+  const [hiddenRight, setHiddenRight] = useState(0);
+
+  const recomputeHidden = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const children = Array.from(container.children).filter(
+      (el) => el instanceof HTMLElement && el.classList.contains('tab-item'),
+    ) as HTMLDivElement[];
+    const cRect = container.getBoundingClientRect();
+    let left = 0;
+    let right = 0;
+    for (const el of children) {
+      const r = el.getBoundingClientRect();
+      if (r.right <= cRect.left) left++;
+      else if (r.left >= cRect.right) right++;
+    }
+    setHiddenLeft(left);
+    setHiddenRight(right);
+  }, []);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    recomputeHidden();
+    const onScroll = () => recomputeHidden();
+    container.addEventListener('scroll', onScroll, { passive: true });
+    const ro = new ResizeObserver(() => recomputeHidden());
+    ro.observe(container);
+    // Also recompute when tabs change.
+    recomputeHidden();
+    return () => {
+      container.removeEventListener('scroll', onScroll);
+      ro.disconnect();
+    };
+  }, [recomputeHidden, tabIdsKey]);
+
+  // Convert vertical mouse-wheel scrolling into horizontal scrolling on the tab bar.
+  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    // Use deltaY (vertical wheel) as horizontal scroll. If deltaX is provided
+    // (trackpad horizontal swipe), use that directly.
+    const dy = e.deltaY;
+    const dx = e.deltaX;
+    const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    if (delta !== 0) {
+      markUserScrolling();
+      container.scrollLeft += delta;
+      e.preventDefault();
+    }
+  }, [markUserScrolling]);
+
+  // Mouse drag to scroll the tab bar horizontally.
+  const dragState = useRef<{
+    active: boolean;
+    startX: number;
+    startScrollLeft: number;
+    moved: boolean;
+  }>({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+
+  const handleTabBarMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    // Only start drag on primary button and when clicking the bar/tabs area
+    // (not on buttons or close icons — those have their own click handlers).
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button')) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    dragState.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: container.scrollLeft,
+      moved: false,
+    };
+    e.preventDefault();
+  }, []);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      const ds = dragState.current;
+      if (!ds.active) return;
+      const dx = e.clientX - ds.startX;
+      const container = scrollRef.current;
+      if (!container) return;
+      if (Math.abs(dx) > 2) {
+        ds.moved = true;
+        markUserScrolling();
+      }
+      container.scrollLeft = ds.startScrollLeft - dx;
+    };
+    const onMouseUp = () => {
+      dragState.current.active = false;
+    };
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    return () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [markUserScrolling]);
 
   if (tabs.length === 0) {
     return (
@@ -91,7 +213,17 @@ export default function TabBar() {
 
   return (
     <div className="tab-bar">
-      <div className="tab-bar-tabs" ref={scrollRef}>
+      {hiddenLeft > 0 && (
+        <div className="tab-bar-overflow-indicator tab-bar-overflow-indicator--left" title={`${hiddenLeft} tab(s) hidden to the left`}>
+          ‹{hiddenLeft}
+        </div>
+      )}
+      <div
+        className="tab-bar-tabs"
+        ref={scrollRef}
+        onWheel={handleWheel}
+        onMouseDown={handleTabBarMouseDown}
+      >
       {tabs.map(tab => {
         const isActive = tab.id === activeTabId;
         const method = tab.request.method;
@@ -117,6 +249,11 @@ export default function TabBar() {
       })}
       <button className="tab-add" onClick={createTab} title="New Tab">+</button>
       </div>
+      {hiddenRight > 0 && (
+        <div className="tab-bar-overflow-indicator tab-bar-overflow-indicator--right" title={`${hiddenRight} tab(s) hidden to the right`}>
+          {hiddenRight}›
+        </div>
+      )}
       <RequestEnvToolbar />
     </div>
   );

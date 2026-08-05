@@ -399,10 +399,41 @@ body {
   flex: 1;
   min-width: 0;
   overflow-x: auto;
+  cursor: grab;
+}
+
+.tab-bar-tabs:active {
+  cursor: grabbing;
 }
 
 .tab-bar-tabs::-webkit-scrollbar {
   height: 2px;
+}
+
+.tab-bar-overflow-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  min-width: 24px;
+  height: 22px;
+  flex-shrink: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tab-bar-overflow-indicator--left {
+  margin-right: 4px;
+}
+
+.tab-bar-overflow-indicator--right {
+  margin-left: 4px;
 }
 
 .tab-item {
