@@ -495,13 +495,20 @@ body {
   border-bottom: 2.5px solid var(--accent);
 }
 
-/* Folder-saved request tabs get a warm green tint */
+/* Folder-saved request tabs get a distinct green accent */
 .tab-item.folder-tab {
-  background: rgba(73, 204, 144, 0.04);
+  background: color-mix(in srgb, var(--post) 15%, var(--bg-secondary));
+}
+.tab-item.folder-tab:hover {
+  background: color-mix(in srgb, var(--post) 22%, var(--bg-input));
 }
 .tab-item.folder-tab.active {
-  background: rgba(73, 204, 144, 0.1);
-  border-bottom-color: rgba(73, 204, 144, 0.5);
+  background: color-mix(in srgb, var(--post) 25%, var(--bg-tertiary));
+  border-bottom-color: var(--post);
+}
+.tab-item.folder-tab .tab-url {
+  color: color-mix(in srgb, var(--post) 90%, var(--text-primary));
+  font-weight: 500;
 }
 
 .tab-method {
