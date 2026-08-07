@@ -12,8 +12,8 @@ export default function TitleBar() {
     curlPanelOpen,
     folderSidebarOpen,
     setFolderSidebarOpen,
-    historyCollapsed,
-    setHistoryCollapsed,
+    responseCollapsed,
+    setResponseCollapsed,
   } = useSettingsStore();
 
   const startDrag = (e: React.MouseEvent) => {
@@ -43,12 +43,12 @@ export default function TitleBar() {
         <button
           type="button"
           className="btn btn-icon app-titlebar-btn"
-          onClick={() => setHistoryCollapsed(!historyCollapsed)}
-          title={`${t('app.toggleHistoryPanel')} (${shortcuts.toggleHistory})`}
-          aria-label={t('app.toggleHistoryPanel')}
-          aria-pressed={!historyCollapsed}
+          onClick={() => setResponseCollapsed(!responseCollapsed)}
+          title={`${t('app.toggleResponsePanel')} (${shortcuts.toggleResponse})`}
+          aria-label={t('app.toggleResponsePanel')}
+          aria-pressed={!responseCollapsed}
         >
-          <PanelBottomIcon active={!historyCollapsed} />
+          <PanelBottomIcon active={!responseCollapsed} />
         </button>
         <button
           type="button"

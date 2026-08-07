@@ -11,7 +11,7 @@ export interface ShortcutConfig {
   focusFolderSearch: string;
   focusEnvironment: string;
   toggleSettings: string;
-  toggleHistory: string;
+  toggleResponse: string;
   toggleFolderSidebar: string;
   toggleCurlPanel: string;
   newTab: string;
@@ -31,7 +31,7 @@ export const defaultShortcuts: ShortcutConfig = {
   focusFolderSearch: `${mod}+Shift+F`,
   focusEnvironment: `${mod}+Shift+E`,
   toggleSettings: `${mod}+,`,
-  toggleHistory: 'Ctrl+`',
+  toggleResponse: 'Ctrl+`',
   toggleFolderSidebar: `${mod}+B`,
   toggleCurlPanel: `${mod}+Alt+B`,
   newTab: `${mod}+T`,
@@ -48,6 +48,7 @@ export interface AppSettings {
   locale: Locale;
   shortcuts: ShortcutConfig;
   responseHeight: number;
+  responseCollapsed: boolean;
   historyHeight: number;
   historyCollapsed: boolean;
   folderSidebarOpen: boolean;
@@ -73,6 +74,7 @@ export const defaultSettings: AppSettings = {
   locale: 'en',
   shortcuts: { ...defaultShortcuts },
   responseHeight: 300,
+  responseCollapsed: false,
   historyHeight: 250,
   historyCollapsed: true,
   folderSidebarOpen: true,
@@ -129,6 +131,7 @@ function loadSettings(): AppSettings {
         theme: parsed.theme ?? defaultSettings.theme,
         locale: parsed.locale ?? defaultSettings.locale,
         responseHeight: parsed.responseHeight ?? defaultSettings.responseHeight,
+        responseCollapsed: parsed.responseCollapsed ?? defaultSettings.responseCollapsed,
         historyHeight: parsed.historyHeight ?? defaultSettings.historyHeight,
         historyCollapsed: parsed.historyCollapsed ?? defaultSettings.historyCollapsed,
         folderSidebarOpen: parsed.folderSidebarOpen ?? defaultSettings.folderSidebarOpen,
@@ -169,6 +172,7 @@ interface SettingsState extends AppSettings {
   resetShortcuts: () => void;
   resetSettings: () => void;
   setResponseHeight: (height: number) => void;
+  setResponseCollapsed: (collapsed: boolean) => void;
   setHistoryHeight: (height: number) => void;
   setHistoryCollapsed: (collapsed: boolean) => void;
   setFolderSidebarOpen: (open: boolean) => void;
@@ -235,6 +239,12 @@ export const useSettingsStore = create<SettingsState>((set) => {
 
     setResponseHeight: (responseHeight) => set(state => {
       const next = { ...state, responseHeight };
+      saveSettings(next);
+      return next;
+    }),
+
+    setResponseCollapsed: (responseCollapsed) => set(state => {
+      const next = { ...state, responseCollapsed };
       saveSettings(next);
       return next;
     }),
@@ -359,7 +369,7 @@ function isToggleSettingsKey(e: KeyboardEvent | React.KeyboardEvent): boolean {
 }
 
 /** Physical Ctrl+` (not Cmd); macOS Option does not alter this key. */
-function isToggleHistoryKey(e: KeyboardEvent | React.KeyboardEvent): boolean {
+function isToggleResponseKey(e: KeyboardEvent | React.KeyboardEvent): boolean {
   return e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey
     && (e.key === '`' || e.code === 'Backquote');
 }
@@ -380,8 +390,8 @@ export function matchesShortcutCombo(
   if (!trimmed) return false;
   if (buildCombo(e) === trimmed) return true;
   if (trimmed === defaultShortcuts.toggleSettings && isToggleSettingsKey(e)) return true;
-  if ((trimmed === defaultShortcuts.toggleHistory || trimmed.startsWith('Ctrl+`'))
-    && isToggleHistoryKey(e)) {
+  if ((trimmed === defaultShortcuts.toggleResponse || trimmed.startsWith('Ctrl+`'))
+    && isToggleResponseKey(e)) {
     return true;
   }
   if (trimmed === defaultShortcuts.toggleCurlPanel && isToggleCurlPanelKey(e)) return true;
@@ -452,10 +462,10 @@ export function initKeyboardShortcuts(): () => void {
       return;
     }
 
-    if (matchesShortcutCombo(e, shortcuts.toggleHistory)) {
+    if (matchesShortcutCombo(e, shortcuts.toggleResponse)) {
       e.preventDefault();
-      const { historyCollapsed, setHistoryCollapsed } = useSettingsStore.getState();
-      setHistoryCollapsed(!historyCollapsed);
+      const { responseCollapsed, setResponseCollapsed } = useSettingsStore.getState();
+      setResponseCollapsed(!responseCollapsed);
       return;
     }
 

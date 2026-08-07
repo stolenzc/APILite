@@ -57,6 +57,7 @@ export default function App() {
     theme,
     locale,
     responseHeight,
+    responseCollapsed,
     dataDir,
     curlPanelOpen,
     curlPanelWidth,
@@ -322,9 +323,9 @@ export default function App() {
                     {isTauri() && activeTab === 'script' && <ScriptTab />}
                   </div>
                 </div>
-                <ResizableSplitter />
-                <div style={{ height: responseHeight, flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                  <ResponsePanel />
+                {!responseCollapsed && <ResizableSplitter />}
+                <div style={{ height: responseCollapsed ? 0 : responseHeight, flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                  {!responseCollapsed && <ResponsePanel />}
                 </div>
               </>
             ) : (
