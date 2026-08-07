@@ -1,9 +1,11 @@
-import { useRef, useEffect, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useRef, useEffect, useCallback, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { useEnvVarSuggest } from '../hooks/useEnvVarSuggest';
 import { useEnvVarCaretSuggestStyle } from '../hooks/useEnvVarCaretSuggestStyle';
+import { useResolvedEnvNames } from '../hooks/useResolvedEnvNames';
 import EnvVarSuggestList from './EnvVarSuggestList';
 import { isImeComposing } from '../utils/keyboard';
+import { parseEnvSegments } from '../utils/envInterpolation';
 
 type CommonProps = {
   value: string;
@@ -46,6 +48,58 @@ function useEnvFieldSuggest(
   return { inputRef, ...suggest };
 }
 
+function EnvVarBackdrop({
+  value,
+  resolvedNames,
+}: {
+  value: string;
+  resolvedNames: Set<string>;
+}) {
+  const segments = parseEnvSegments(value);
+  return (
+    <div className="env-var-backdrop" aria-hidden="true">
+      {segments.map((seg, i) => {
+        if (seg.type === 'text') {
+          // Render as text; append a zero-width char at end if the segment
+          // ends at a newline to preserve line height in backdrop
+          return <span key={i}>{seg.value || '​'}</span>;
+        }
+        const isDefined = !seg.name || resolvedNames.has(seg.name);
+        return (
+          <span
+            key={i}
+            className={`env-chip${isDefined ? '' : ' env-chip--undefined'}`}
+          >
+            {seg.raw}
+          </span>
+        );
+      })}
+      {/* Trailing space to ensure backdrop width matches input scroll */}
+      {value.endsWith('\n') ? '​' : ''}
+    </div>
+  );
+}
+
+function useBackdropScrollSync(
+  inputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>,
+  backdropRef: React.RefObject<HTMLDivElement | null>,
+  value: string,
+) {
+  const syncScroll = useCallback(() => {
+    const input = inputRef.current;
+    const backdrop = backdropRef.current;
+    if (!input || !backdrop) return;
+    backdrop.scrollTop = input.scrollTop;
+    backdrop.scrollLeft = input.scrollLeft;
+  }, [inputRef, backdropRef]);
+
+  useEffect(() => {
+    syncScroll();
+  }, [value, syncScroll]);
+
+  return syncScroll;
+}
+
 function EnvVarSuggestDropdown({
   inputRef,
   isOpen,
@@ -82,6 +136,8 @@ function EnvVarSuggestDropdown({
 }
 
 export function EnvVarField(props: EnvVarFieldProps) {
+  const resolvedNames = useResolvedEnvNames();
+
   if (props.as === 'textarea') {
     const {
       as: _,
@@ -95,15 +151,19 @@ export function EnvVarField(props: EnvVarFieldProps) {
     } = props;
     const { inputRef, envSuggest, envSuggestIndex, setEnvSuggestIndex, applyEnvSuggestion, handleEnvKeyDown, onChangeWithSuggest, envInputHandlers, isOpen } =
       useEnvFieldSuggest(value, onValueChange, onSuggestOpenChange);
+    const backdropRef = useRef<HTMLDivElement>(null);
+    const syncScroll = useBackdropScrollSync(inputRef, backdropRef, value);
 
     return (
       <div className="env-var-field">
+        <EnvVarBackdrop value={value} resolvedNames={resolvedNames} />
         <textarea
           {...rest}
           ref={inputRef as React.RefObject<HTMLTextAreaElement>}
-          className={className}
+          className={`env-var-input env-var-input--textarea ${className ?? ''}`.trim()}
           value={value}
           onChange={onChangeWithSuggest}
+          onScroll={syncScroll}
           {...envInputHandlers}
           onKeyDown={(e) => {
             if (isImeComposing(e)) return;
@@ -142,15 +202,19 @@ export function EnvVarField(props: EnvVarFieldProps) {
   } = props;
   const { inputRef, envSuggest, envSuggestIndex, setEnvSuggestIndex, applyEnvSuggestion, handleEnvKeyDown, onChangeWithSuggest, envInputHandlers, isOpen } =
     useEnvFieldSuggest(value, onValueChange, onSuggestOpenChange);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const syncScroll = useBackdropScrollSync(inputRef, backdropRef, value);
 
   return (
     <div className="env-var-field">
+      <EnvVarBackdrop value={value} resolvedNames={resolvedNames} />
       <input
         {...rest}
         ref={inputRef as React.RefObject<HTMLInputElement>}
-        className={className}
+        className={`env-var-input ${className ?? ''}`.trim()}
         value={value}
         onChange={onChangeWithSuggest}
+        onScroll={syncScroll}
         {...envInputHandlers}
         onKeyDown={(e) => {
           if (isImeComposing(e)) return;

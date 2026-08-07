@@ -1202,6 +1202,128 @@ body {
   min-width: 0;
 }
 
+/*
+ * Env-var chip backdrop — mirrors the input with {{var}} rendered as colored pills.
+ * The input text is transparent; the backdrop shows styled text and chips.
+ * Layout uses absolute positioning inside .env-var-field.
+ */
+.env-var-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre;
+  z-index: 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  letter-spacing: normal;
+  word-spacing: normal;
+  /* Match the input's border box so text aligns perfectly */
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+/* Make the input text transparent while keeping caret visible.
+ * Background moved to .env-var-field wrapper so chips show through.
+ * Selector uses `input.env-var-input` (0,2,2) to beat KV table's (0,2,1) rule. */
+.env-var-field:has(> input.url-input, > textarea.url-input) {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.env-var-field:has(> input.url-input:focus-within, > textarea.url-input:focus-within) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Higher specificity (0,2,2) to beat KV table rules (0,2,1) */
+.env-var-field > input.env-var-input,
+.env-var-field > textarea.env-var-input {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: var(--text-primary);
+  background: transparent !important;
+  border-color: transparent !important;
+  position: relative;
+  z-index: 1;
+}
+
+.env-var-field > input.env-var-input::placeholder,
+.env-var-field > textarea.env-var-input::placeholder {
+  color: var(--text-muted);
+  -webkit-text-fill-color: var(--text-muted);
+  opacity: 1;
+}
+
+/* KV table context: backdrop has no padding/border to match the borderless, line-height-34px input */
+.kv-table .env-var-field > .env-var-backdrop {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 34px;
+}
+
+.kv-table .env-var-field {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+/* Env chip styles — colored highlight for {{var}} placeholders.
+ * IMPORTANT: no horizontal padding, no font-size change, no font-weight
+ * change — so the chip takes exactly the same width as the raw `{{var}}`
+ * text in the input. This keeps cursor/selection positions aligned. */
+.env-chip {
+  display: inline;
+  font-family: var(--font-mono);
+  font-size: inherit;
+  font-weight: inherit;
+  padding: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.env-chip--undefined {
+  background: color-mix(in srgb, var(--warning) 22%, transparent);
+  color: var(--warning);
+}
+
+.env-chip--builtin {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: color-mix(in srgb, var(--accent) 75%, var(--text-primary));
+}
+
+/* CodeMirror env chip — applied via Decoration.mark.
+ * No padding / font-weight / font-size change to preserve cursor alignment.
+ * Use !important to override syntax highlighting colors on the same range. */
+.cm-env-chip {
+  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  color: var(--accent) !important;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.cm-env-chip--undefined {
+  background: color-mix(in srgb, var(--warning) 24%, transparent) !important;
+  color: var(--warning) !important;
+}
+
+.cm-env-chip--builtin {
+  background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  color: color-mix(in srgb, var(--accent) 75%, var(--text-primary)) !important;
+}
+
 .env-var-suggest,
 .url-env-suggest {
   position: absolute;
@@ -1318,13 +1440,14 @@ body {
   padding: 8px 12px;
   font-size: 13px;
   font-family: var(--font-mono);
+  line-height: 20px;
   outline: none;
   transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
 
 .url-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  /* Focus styles now handled by .env-var-field wrapper for chip backdrop */
+  outline: none;
 }
 
 .btn {

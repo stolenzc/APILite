@@ -51,7 +51,15 @@ export function useEnvVarSuggest(
     (name: string) => {
       if (!envSuggest) return;
       const { innerStart, innerEnd } = envSuggest;
-      const next = value.slice(0, innerStart) + name + '}}' + value.slice(innerEnd);
+      // Count and absorb up to 2 existing `}` after the cursor so IME auto-completed
+      // closing braces don't duplicate when we insert the canonical `}}`.
+      const afterCursor = value.slice(innerEnd);
+      let absorbed = 0;
+      while (absorbed < 2 && absorbed < afterCursor.length && afterCursor[absorbed] === '}') {
+        absorbed++;
+      }
+      const rest = afterCursor.slice(absorbed);
+      const next = value.slice(0, innerStart) + name + '}}' + rest;
       onValueChange(next);
       setEnvSuggest(null);
       queueMicrotask(() => {

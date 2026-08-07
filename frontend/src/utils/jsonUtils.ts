@@ -1,8 +1,7 @@
 import * as jsonc from 'jsonc-parser';
-import { interpolateEnvVars } from './envInterpolation';
 
 /** `{{var}}` placeholders — stripped only for JSONC validation, not for send/minify. */
-const ENV_PLACEHOLDER = /\{\{\s*[^}]*?\s*\}\}/g;
+const ENV_PLACEHOLDER = /\{\{\s*([^}]*?)\s*\}\}/g;
 
 export type ParseJsoncOptions = {
   /** Replace `{{name}}` with values before validation (when `ignoreEnvPlaceholders` is true). */
@@ -13,15 +12,37 @@ export type ParseJsoncOptions = {
   allowTrailingComma?: boolean;
 };
 
+/**
+ * Replace `{{var}}` placeholders with `null` for JSON validation.
+ * Using `null` (instead of empty string) ensures the result is always valid JSON
+ * even when placeholders are used as raw values (e.g. `{"a": {{var}}}`).
+ * - `{"a": {{var}}}` → `{"a": null}` (valid)
+ * - `{"key": "{{var}}"}` → `{"key": "null"}` (valid string "null")
+ */
 export function stripEnvPlaceholdersForJsonc(input: string): string {
-  return input.replace(ENV_PLACEHOLDER, '');
+  return input.replace(ENV_PLACEHOLDER, 'null');
+}
+
+/**
+ * Interpolate known env vars; leave unknown `{{var}}` as-is for later stripping.
+ * This is different from `interpolateEnvVars` which replaces unknown with empty string.
+ */
+function interpolateEnvVarsKeepUnknown(
+  input: string,
+  vars: Record<string, string>,
+): string {
+  return input.replace(ENV_PLACEHOLDER, (match, rawName: string) => {
+    const name = rawName.trim();
+    if (!name) return match;
+    return Object.prototype.hasOwnProperty.call(vars, name) ? vars[name]! : match;
+  });
 }
 
 function jsoncTextForParse(input: string, options?: ParseJsoncOptions): string {
   let text = input;
   if (options?.ignoreEnvPlaceholders) {
     if (options.envVars) {
-      text = interpolateEnvVars(text, options.envVars);
+      text = interpolateEnvVarsKeepUnknown(text, options.envVars);
     }
     text = stripEnvPlaceholdersForJsonc(text);
   }

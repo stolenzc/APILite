@@ -10,13 +10,15 @@ import type { EditorView as EditorViewType } from '@codemirror/view';
 import EnvVarSuggestList from './EnvVarSuggestList';
 import { useEnvVarCodeMirrorSuggest } from '../hooks/useEnvVarCodeMirrorSuggest';
 import { useEnvVarCodeMirrorSuggestStyle } from '../hooks/useEnvVarCodeMirrorSuggestStyle';
+import { useResolvedEnvNames } from '../hooks/useResolvedEnvNames';
 import { useInterpolationVarsSignature } from '../utils/interpolationVars';
 import { codeEditorCmHighlight } from '../utils/codeEditorCm/highlight';
 import { codeEditorCmLanguage } from '../utils/codeEditorCm/language';
-import { createJsoncCodeEditorLinter } from '../utils/codeEditorCm/jsoncLint';
+import { createJsoncCodeEditorLinter, updateLintEnvVars } from '../utils/codeEditorCm/jsoncLint';
 import { resolveCodeEditorCmLanguage } from '../utils/codeEditorCm/resolveLanguage';
 import { codeEditorCmSelection } from '../utils/codeEditorCm/selection';
 import { codeEditorCmTheme } from '../utils/codeEditorCm/theme';
+import { envDecorationExtensions, updateResolvedNames } from '../utils/codeEditorCm/envDecoration';
 import type { CodeEditorLanguage, CodeEditorVariant } from '../utils/codeEditorCm/types';
 import type { EditorKeyEvent } from '../utils/keyboard';
 
@@ -80,7 +82,6 @@ function useCodeEditorSetup(
   readOnly: boolean,
   className: string | undefined,
   fill: boolean | undefined,
-  interpolationVarsSig: string,
 ) {
   const cmLanguage = resolveCodeEditorCmLanguage(language, {
     editable: features.editable,
@@ -89,7 +90,7 @@ function useCodeEditorSetup(
 
   const jsoncLinter = useMemo(
     () => (features.lintJsonc ? createJsoncCodeEditorLinter() : null),
-    [features.lintJsonc, interpolationVarsSig],
+    [features.lintJsonc],
   );
 
   const extensions = useMemo(() => {
@@ -128,6 +129,9 @@ function useCodeEditorSetup(
         highlightSelectionMatches(),
       );
     }
+    if (features.envVars) {
+      exts.push(...envDecorationExtensions());
+    }
     return exts;
   }, [
     cmLanguage,
@@ -136,6 +140,7 @@ function useCodeEditorSetup(
     jsoncLinter,
     features.foldGutter,
     features.search,
+    features.envVars,
   ]);
 
   const rootClass = [
@@ -262,6 +267,7 @@ function CodeEditorWithEnv(props: CodeEditorProps & { features: ResolvedFeatures
   const suggest = useEnvVarCodeMirrorSuggest(value, onChange, viewRef);
   const floatStyle = useEnvVarCodeMirrorSuggestStyle(suggest.isOpen, viewRef, suggest.caretIndex);
   const interpolationVarsSig = useInterpolationVarsSignature();
+  const resolvedNames = useResolvedEnvNames();
   const readOnly = !features.editable || onValueChange === undefined;
   const { extensions, rootClass } = useCodeEditorSetup(
     language,
@@ -270,8 +276,24 @@ function CodeEditorWithEnv(props: CodeEditorProps & { features: ResolvedFeatures
     readOnly,
     className,
     fill,
-    interpolationVarsSig,
   );
+
+  // Sync resolved env names to the CodeMirror state field for chip coloring.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view) updateResolvedNames(view, resolvedNames);
+  }, [resolvedNames]);
+
+  // Force the JSONC linter to re-run when env vars change.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !features.lintJsonc) return;
+    try {
+      updateLintEnvVars(view);
+    } catch {
+      // Ignore errors during env var sync.
+    }
+  }, [interpolationVarsSig, features.lintJsonc]);
 
   useEffect(() => {
     onSuggestOpenChange?.(suggest.isOpen);
@@ -347,7 +369,6 @@ export default function CodeEditor({
 
   // Hooks must be called unconditionally (before any early return).
   const viewRef = useRef<EditorViewType | null>(null);
-  const interpolationVarsSig = useInterpolationVarsSignature();
   const readOnly = !features.editable || onValueChange === undefined;
   const { extensions, rootClass } = useCodeEditorSetup(
     language,
@@ -356,7 +377,6 @@ export default function CodeEditor({
     readOnly,
     className,
     fill,
-    interpolationVarsSig,
   );
 
   if (features.envVars) {

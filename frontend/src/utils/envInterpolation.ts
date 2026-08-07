@@ -1,6 +1,31 @@
 /** `{{varName}}` — whitespace inside braces is trimmed. */
 const PLACEHOLDER = /\{\{\s*([^}]*?)\s*\}\}/g;
 
+export type EnvSegment =
+  | { type: 'text'; value: string }
+  | { type: 'env'; name: string; raw: string };
+
+/** Split text into alternating plain-text and `{{var}}` segments. */
+export function parseEnvSegments(text: string): EnvSegment[] {
+  if (!text) return [];
+  const segments: EnvSegment[] = [];
+  let lastIndex = 0;
+  const re = new RegExp(PLACEHOLDER.source, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+    }
+    const rawName = match[1]?.trim() ?? '';
+    segments.push({ type: 'env', name: rawName, raw: match[0] });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    segments.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+  return segments;
+}
+
 const HTTP_PROTOCOL_RE = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//;
 
 /** Whether a URL string already has a scheme (use on env-resolved URLs, not raw `{{}}` templates). */
