@@ -5,27 +5,28 @@
 }
 
 :root {
-  --bg-primary: #1a1a2e;
-  --bg-secondary: #16213e;
-  --bg-tertiary: #0f3460;
-  --bg-input: #1e2a4a;
-  --border-color: #2a3a5e;
-  --text-primary: #e0e0e0;
-  --text-secondary: #a0a0b0;
-  --text-muted: #6a6a7a;
-  --accent: #e94560;
-  --accent-hover: #ff6b81;
-  --success: #00c853;
-  --warning: #ffd600;
-  --error: #ff1744;
-  --get: #61affe;
-  --post: #49cc90;
-  --put: #fca130;
-  --delete: #f93e3e;
-  --patch: #50e3c2;
-  --head: #9012fe;
-  --options: #0d5aa7;
+  --bg-primary: #18181b;
+  --bg-secondary: #27272a;
+  --bg-tertiary: #3f3f46;
+  --bg-input: #2d2d30;
+  --border-color: #3f3f46;
+  --text-primary: #e4e4e7;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --success: #22c55e;
+  --warning: #eab308;
+  --error: #ef4444;
+  --get: #3b82f6;
+  --post: #22c55e;
+  --put: #f59e0b;
+  --delete: #ef4444;
+  --patch: #14b8a6;
+  --head: #a855f7;
+  --options: #6366f1;
   --font-mono: 'SF Mono', 'Fira Code', monospace;
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
   /* KV tables (params / headers / body forms) — derived from theme tokens */
   --kv-table-border: var(--border-color);
   --kv-table-border-strong: color-mix(in srgb, var(--border-color) 45%, var(--text-muted) 55%);
@@ -57,11 +58,13 @@
   right: 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   max-height: 200px;
   overflow-y: auto;
   z-index: 200;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 /* Portaled header suggestions — not clipped by table overflow */
@@ -72,16 +75,21 @@
   right: auto;
   margin-top: 0;
   overflow-y: auto;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.22),
+    0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 .autocomplete-item {
-  padding: 6px 12px;
+  padding: 7px 12px;
   font-size: 12px;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  border-radius: 6px;
+  margin: 2px 4px;
+  transition: background 0.15s var(--ease-smooth);
 }
 
 .autocomplete-item:hover,
@@ -109,9 +117,10 @@
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 10px;
   font-size: 12px;
+  transition: border-color 0.18s var(--ease-smooth);
 }
 
 /* Settings */
@@ -128,7 +137,7 @@
 .settings-modal {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: 14px;
   padding: 24px;
   width: min(600px, 92vw);
   max-height: 80vh;
@@ -136,6 +145,10 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   box-sizing: border-box;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
 .settings-modal h3 {
@@ -192,7 +205,7 @@
   color: var(--text-muted);
   background: var(--bg-input);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   word-break: break-all;
 }
 
@@ -230,8 +243,15 @@
   font-size: 13px;
   background: var(--bg-input);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   color: var(--text-primary);
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.settings-history-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: none;
 }
 
 .theme-grid {
@@ -243,20 +263,22 @@
 .theme-card {
   padding: 12px 8px;
   border: 2px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   cursor: pointer;
   text-align: center;
   font-size: 12px;
-  transition: border-color 0.15s;
+  transition: border-color 0.18s var(--ease-smooth), background 0.18s var(--ease-smooth), transform 0.18s var(--ease-smooth);
 }
 
 .theme-card:hover {
   border-color: var(--accent);
+  transform: translateY(-1px);
 }
 
 .theme-card.active {
   border-color: var(--accent);
   background: var(--bg-input);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .theme-card .swatch {
@@ -295,10 +317,17 @@
   background: var(--bg-input);
   color: var(--accent);
   border: 1px solid var(--border-color);
-  border-radius: 3px;
+  border-radius: 6px;
   padding: 6px 10px;
   font-size: 12px;
   font-family: var(--font-mono);
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.shortcut-table .shortcut-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+  outline: none;
 }
 
 .close-btn {
@@ -367,15 +396,19 @@ body {
   padding: 0;
   font-size: 15px;
   color: var(--text-secondary);
+  border-radius: 6px;
+  transition: color 0.18s var(--ease-smooth), background 0.18s var(--ease-smooth);
 }
 
 .app-titlebar-btn:hover {
   color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
 .app-titlebar-btn[aria-pressed="true"] {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .app-titlebar-btn .panel-toggle-icon {
@@ -449,7 +482,7 @@ body {
   flex-shrink: 0;
   scroll-margin-inline: 4px;
   background: var(--bg-secondary);
-  transition: background 0.1s;
+  transition: background 0.18s var(--ease-smooth);
   user-select: none;
 }
 
@@ -459,7 +492,7 @@ body {
 
 .tab-item.active {
   background: var(--bg-tertiary);
-  border-bottom: 2px solid var(--accent);
+  border-bottom: 2.5px solid var(--accent);
 }
 
 /* Folder-saved request tabs get a warm green tint */
@@ -474,9 +507,10 @@ body {
 .tab-method {
   font-size: 10px;
   font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 2px;
+  padding: 2px 5px;
+  border-radius: 4px;
   flex-shrink: 0;
+  letter-spacing: 0.3px;
 }
 
 .tab-url {
@@ -498,7 +532,8 @@ body {
   padding: 0 2px;
   line-height: 1;
   flex-shrink: 0;
-  border-radius: 2px;
+  border-radius: 4px;
+  transition: color 0.15s var(--ease-smooth), background 0.15s var(--ease-smooth);
 }
 
 .tab-unsaved {
@@ -732,11 +767,12 @@ body {
   background: var(--bg-input);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  border-radius: 3px;
+  border-radius: 6px;
   padding: 2px 8px;
   font-size: 11px;
   cursor: pointer;
   line-height: 1.2;
+  transition: color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
 }
 
 .sidebar-section-actions button:hover {
@@ -758,12 +794,14 @@ body {
   color: var(--text-primary);
   background: var(--bg-input);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   outline: none;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
 
 .sidebar-folder-search-input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .sidebar-folder-search-input::placeholder {
@@ -789,13 +827,14 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
+  padding: 5px 8px 5px 10px;
   font-size: 12px;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 6px;
   margin: 1px 4px;
   user-select: none;
   position: relative;
+  transition: background 0.15s var(--ease-smooth), color 0.15s var(--ease-smooth);
 }
 
 .tree-node:hover {
@@ -805,6 +844,7 @@ body {
 .tree-node.active {
   background: var(--bg-tertiary);
   color: var(--accent);
+  box-shadow: inset 2.5px 0 0 var(--accent);
 }
 
 .tree-node.drag-over {
@@ -843,11 +883,12 @@ body {
 .tree-method {
   font-size: 9px;
   font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 2px;
+  padding: 2px 5px;
+  border-radius: 4px;
   min-width: 42px;
   text-align: left;
   margin-right: 2px;
+  letter-spacing: 0.3px;
 }
 
 .tree-name {
@@ -862,10 +903,11 @@ body {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--accent);
-  border-radius: 3px;
+  border-radius: 6px;
   padding: 2px 6px;
   font-size: 12px;
   outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .tree-actions {
@@ -881,11 +923,12 @@ body {
   background: var(--bg-input);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
-  border-radius: 2px;
+  border-radius: 4px;
   padding: 1px 5px;
   font-size: 10px;
   cursor: pointer;
   line-height: 1;
+  transition: color 0.15s var(--ease-smooth), border-color 0.15s var(--ease-smooth);
 }
 
 .tree-actions button:hover {
@@ -898,17 +941,21 @@ body {
   position: fixed;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
-  padding: 4px 0;
+  border-radius: 8px;
+  padding: 4px;
   min-width: 160px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.28);
   z-index: 1000;
 }
 
 .context-menu-item {
-  padding: 6px 16px;
+  padding: 7px 14px;
   font-size: 12px;
   cursor: pointer;
+  border-radius: 5px;
+  transition: background 0.12s var(--ease-smooth), color 0.12s var(--ease-smooth);
 }
 
 .context-menu-item:hover {
@@ -1013,7 +1060,7 @@ body {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px 0 0 4px;
+  border-radius: 6px 0 0 6px;
   border-right: none;
   cursor: pointer;
   outline: none;
@@ -1026,6 +1073,7 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23888' d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
+  transition: border-color 0.18s var(--ease-smooth);
 }
 
 .request-env-toolbar .request-env-select:disabled {
@@ -1036,9 +1084,11 @@ body {
 .request-env-dropdown {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   overflow-y: auto;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 .request-env-dropdown--float {
@@ -1052,7 +1102,7 @@ body {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 10px;
+  padding: 7px 10px;
   font-size: 12px;
   font-weight: 600;
   font-family: inherit;
@@ -1065,6 +1115,10 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  border-radius: 6px;
+  margin: 2px 4px;
+  width: calc(100% - 8px);
+  transition: background 0.12s var(--ease-smooth);
 }
 
 .request-env-dropdown-item:hover,
@@ -1085,12 +1139,13 @@ body {
   padding: 0;
   box-sizing: border-box;
   border: 1px solid var(--border-color);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 6px 6px 0;
   font-size: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--bg-input);
+  transition: background 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
 }
 
 .request-env-toolbar .request-env-settings:hover {
@@ -1119,13 +1174,14 @@ body {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   height: 38px;
   flex-shrink: 0;
+  transition: border-color 0.18s var(--ease-smooth);
 }
 
 .url-bar-url-field {
@@ -1158,16 +1214,18 @@ body {
   z-index: 50;
   list-style: none;
   margin: 0;
-  padding: 4px 0;
+  padding: 4px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 .env-var-suggest li,
 .url-env-suggest li {
-  padding: 6px 12px;
+  padding: 6px 10px;
   font-size: 12px;
   font-family: var(--font-mono);
   cursor: pointer;
@@ -1176,6 +1234,8 @@ body {
   align-items: baseline;
   gap: 6px;
   min-width: 0;
+  border-radius: 5px;
+  transition: background 0.12s var(--ease-smooth);
 }
 
 .env-var-suggest-name,
@@ -1191,12 +1251,13 @@ body {
   font-size: 10px;
   font-weight: 500;
   font-family: inherit;
-  color: var(--text-muted);
-  border: 1px solid var(--border-color);
-  border-radius: 3px;
-  padding: 0 4px;
+  color: color-mix(in srgb, var(--accent) 75%, var(--text-muted));
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border-color));
+  border-radius: 5px;
+  padding: 0 5px;
   line-height: 1.4;
   user-select: none;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .env-var-suggest-sep,
@@ -1224,7 +1285,7 @@ body {
 .env-var-suggest li.active,
 .url-env-suggest li:hover,
 .url-env-suggest li.active {
-  background: var(--bg-tertiary);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-tertiary));
 }
 
 .env-var-suggest li:hover .env-var-suggest-name,
@@ -1253,25 +1314,27 @@ body {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
   font-family: var(--font-mono);
   outline: none;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
 
 .url-input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .btn {
   padding: 8px 16px;
   border: none;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth), transform 0.12s var(--ease-smooth);
   white-space: nowrap;
 }
 
@@ -1279,15 +1342,23 @@ body {
   background: var(--accent);
   color: white;
   flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
 }
 
 .btn-send:hover {
   background: var(--accent-hover);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
+}
+
+.btn-send:active {
+  transform: translateY(0.5px);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--accent) 25%, transparent), inset 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 
 .btn-send:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .btn-icon {
@@ -1296,11 +1367,13 @@ body {
   padding: 6px 8px;
   font-size: 16px;
   min-width: 32px;
+  border-radius: 6px;
+  transition: color 0.18s var(--ease-smooth), background 0.18s var(--ease-smooth);
 }
 
 .btn-icon:hover {
   color: var(--text-primary);
-  background: var(--bg-input);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
 /* Tabs */
@@ -1320,8 +1393,8 @@ body {
   font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s, border-color 0.15s;
+  border-bottom: 2.5px solid transparent;
+  transition: color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -1342,11 +1415,12 @@ body {
   position: relative;
   margin: 8px 12px;
   border: 1px solid var(--kv-table-border-strong);
-  border-radius: 6px;
+  border-radius: 10px;
   overflow: hidden;
   background: var(--bg-secondary);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--kv-table-border) 35%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
@@ -1661,11 +1735,11 @@ input[type="checkbox"].kv-checkbox-lg {
   background: var(--bg-input);
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 4px 10px;
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth), background 0.18s var(--ease-smooth);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -1673,6 +1747,7 @@ input[type="checkbox"].kv-checkbox-lg {
 .body-toolbar-btn:hover:not(:disabled) {
   color: var(--text-primary);
   border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-input));
 }
 
 .body-toolbar-btn:disabled {
@@ -1697,20 +1772,21 @@ input[type="checkbox"].kv-checkbox-lg {
 
 .json-status {
   font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 3px;
+  padding: 2px 8px;
+  border-radius: 10px;
   white-space: nowrap;
   flex-shrink: 0;
+  font-weight: 600;
 }
 
 .json-status.valid {
   color: var(--success);
-  background: rgba(0, 200, 83, 0.1);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 
 .json-status.invalid {
   color: var(--error);
-  background: rgba(255, 23, 68, 0.1);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
 }
 
 /* JSON syntax highlighting */
@@ -1929,16 +2005,16 @@ input[type="checkbox"].kv-checkbox-lg {
 
 /* Native browser selection inside CodeMirror (no drawSelection) */
 .cm-content ::selection {
-  background: #e9456066;
+  background: #6366f166;
 }
 
 .cm-focused .cm-content ::selection {
-  background: #e9456099;
+  background: #6366f199;
 }
 
 /* Also ensure the old textarea-based editor selection works */
 .code-editor-input::selection {
-  background: #e9456066;
+  background: #6366f166;
 }
 
 /* CodeEditor (CodeMirror) — shared tokens for body / response / curl */
@@ -1999,12 +2075,13 @@ input[type="checkbox"].kv-checkbox-lg {
 /* field = body / cURL (bordered inset) */
 .code-editor--field {
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
 
 .code-editor--field:has(.cm-editor.cm-focused) {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 /* surface = response text (full bleed) */
@@ -2135,8 +2212,8 @@ input[type="checkbox"].kv-checkbox-lg {
   font-size: 12px;
   color: var(--text-secondary);
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s, border-color 0.15s;
+  border-bottom: 2.5px solid transparent;
+  transition: color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -2154,13 +2231,14 @@ input[type="checkbox"].kv-checkbox-lg {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 3px 8px;
   font-size: 11px;
   margin-left: 6px;
   cursor: pointer;
   outline: none;
   flex-shrink: 0;
+  transition: border-color 0.18s var(--ease-smooth);
 }
 
 /* Response Panel */
@@ -2181,6 +2259,7 @@ input[type="checkbox"].kv-checkbox-lg {
   border-bottom: 1px solid var(--border-color);
   font-size: 12px;
   flex-shrink: 0;
+  min-height: 36px;
 }
 
 .response-header-meta {
@@ -2204,16 +2283,17 @@ input[type="checkbox"].kv-checkbox-lg {
 }
 
 .status-badge {
-  padding: 3px 8px;
-  border-radius: 3px;
+  padding: 3px 10px;
+  border-radius: 12px;
   font-weight: 600;
   font-size: 12px;
+  letter-spacing: 0.2px;
 }
 
-.status-2xx { background: rgba(0, 200, 83, 0.15); color: var(--success); }
-.status-3xx { background: rgba(255, 214, 0, 0.15); color: var(--warning); }
-.status-4xx { background: rgba(255, 23, 68, 0.15); color: var(--error); }
-.status-5xx { background: rgba(255, 23, 68, 0.25); color: var(--error); }
+.status-2xx { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); }
+.status-3xx { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--warning); }
+.status-4xx { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); }
+.status-5xx { background: color-mix(in srgb, var(--error) 22%, transparent); color: var(--error); }
 
 .response-time {
   color: var(--text-muted);
@@ -2230,7 +2310,12 @@ input[type="checkbox"].kv-checkbox-lg {
   font-size: 12px;
   color: var(--text-secondary);
   cursor: pointer;
-  border-bottom: 2px solid transparent;
+  border-bottom: 2.5px solid transparent;
+  transition: color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
+}
+
+.response-tab:hover {
+  color: var(--text-primary);
 }
 
 .response-tab.active {
@@ -2264,11 +2349,12 @@ input[type="checkbox"].kv-checkbox-lg {
 .stream-line {
   padding: 6px 10px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--bg-secondary);
   font-size: 12px;
   color: var(--text-muted);
   font-family: var(--font-mono, ui-monospace, monospace);
+  transition: border-color 0.18s var(--ease-smooth);
 }
 
 .stream-line--closed {
@@ -2283,9 +2369,10 @@ input[type="checkbox"].kv-checkbox-lg {
 
 .stream-event-card {
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--bg-primary);
   overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .stream-event-card-header {
@@ -2326,10 +2413,11 @@ input[type="checkbox"].kv-checkbox-lg {
 }
 
 .stream-event-type {
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: rgba(100, 181, 246, 0.15);
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
+  font-weight: 500;
 }
 
 .stream-event-id,
@@ -2700,16 +2788,17 @@ input[type="checkbox"].kv-checkbox-lg {
   color: var(--text-secondary);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .history-method {
   font-weight: 700;
   font-size: 10px;
-  padding: 2px 5px;
-  border-radius: 2px;
+  padding: 2px 6px;
+  border-radius: 4px;
   min-width: 48px;
   text-align: left;
+  letter-spacing: 0.3px;
 }
 
 .history-time {
@@ -2833,12 +2922,16 @@ input[type="checkbox"].kv-checkbox-lg {
 .modal {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: 14px;
   padding: 24px;
   min-width: 500px;
   max-width: 80vw;
   max-height: 80vh;
   overflow: auto;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
 .modal.modal--save-request {
@@ -2902,14 +2995,16 @@ input[type="checkbox"].kv-checkbox-lg {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
 
 .save-request-name-input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .save-request-browser {
@@ -2919,7 +3014,7 @@ input[type="checkbox"].kv-checkbox-lg {
   overflow-y: auto;
   overflow-x: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--bg-primary);
   padding: 6px 4px;
   scrollbar-gutter: stable;
@@ -3069,7 +3164,7 @@ input[type="checkbox"].kv-checkbox-lg {
   min-height: 120px;
   overflow: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .env-matrix-scroll-inner {
@@ -3235,16 +3330,17 @@ input[type="checkbox"].kv-checkbox-lg {
   font-size: 12px;
   padding: 8px 12px;
   border: 1px dashed var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
+  transition: border-color 0.18s var(--ease-smooth), color 0.18s var(--ease-smooth), background 0.18s var(--ease-smooth);
 }
 
 .env-matrix-add-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
-  background: var(--bg-input);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-input));
 }
 
 .env-matrix-add-btn--row {
@@ -3260,18 +3356,19 @@ input[type="checkbox"].kv-checkbox-lg {
   min-height: 32px;
   padding: 6px 8px;
   border: 1px dashed var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
+  transition: border-color 0.18s var(--ease-smooth), color 0.18s var(--ease-smooth), background 0.18s var(--ease-smooth);
 }
 
 .env-matrix-cell-absent-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
-  background: var(--bg-input);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-input));
 }
 
 tr.env-row-drop-target td {
@@ -3293,11 +3390,18 @@ th.env-col-drop-target {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 12px;
   font-size: 12px;
   font-family: var(--font-mono);
   resize: vertical;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.modal textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: none;
 }
 
 .modal-actions {
@@ -3311,16 +3415,18 @@ th.env-col-drop-target {
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
+  transition: background 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
 }
 
 .btn-secondary:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, var(--bg-input));
   border-color: var(--text-muted);
 }
 
 .copy-area {
   background: var(--bg-input);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 12px;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -3407,7 +3513,7 @@ th.env-col-drop-target {
   padding: 0;
   overflow-y: auto;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   flex: 1;
 }
 
@@ -3472,10 +3578,17 @@ th.env-col-drop-target {
 .script-field-input {
   padding: 8px 10px;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--bg-input);
   color: var(--text-primary);
   font-size: 13px;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.script-field-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: none;
 }
 
 .script-source-editor {
@@ -3486,10 +3599,17 @@ th.env-col-drop-target {
   line-height: 1.5;
   padding: 10px;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--bg-input);
   color: var(--text-primary);
   resize: vertical;
+  transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.script-source-editor:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: none;
 }
 
 .script-editor-actions {
@@ -3559,9 +3679,10 @@ th.env-col-drop-target {
   padding: 0 10px;
   font-size: 13px;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg-input);
   color: var(--text-primary);
+  transition: border-color 0.18s var(--ease-smooth);
 }
 
 .script-tab-manage {
@@ -3600,8 +3721,8 @@ th.env-col-drop-target {
   font-size: 11px;
   font-weight: 600;
   color: var(--accent);
-  background: rgba(100, 181, 246, 0.12);
-  border: 1px solid rgba(100, 181, 246, 0.35);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: 10px;
   padding: 1px 8px;
   line-height: 1.4;
@@ -3615,7 +3736,7 @@ th.env-col-drop-target {
   text-align: center;
   line-height: 1.55;
   border: 1px dashed var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--bg-input);
 }
 
@@ -3625,7 +3746,7 @@ th.env-col-drop-target {
   max-height: min(360px, 40vh);
   overflow: auto;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--bg-input);
 }
 
@@ -3686,9 +3807,9 @@ th.env-col-drop-target {
   font-size: 12px;
   font-weight: 500;
   color: var(--accent);
-  background: rgba(100, 181, 246, 0.1);
-  border: 1px solid rgba(100, 181, 246, 0.25);
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 6px;
   padding: 2px 6px;
   line-height: 1.4;
   word-break: break-all;
