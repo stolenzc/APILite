@@ -2295,8 +2295,10 @@ input[type="checkbox"].kv-checkbox-lg {
 .status-4xx { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); }
 .status-5xx { background: color-mix(in srgb, var(--error) 22%, transparent); color: var(--error); }
 
-.response-time {
+.response-time,
+.response-size {
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .response-tabs {

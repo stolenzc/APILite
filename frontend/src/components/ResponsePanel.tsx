@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { t } from '../i18n';
 import { isJson, formatJson } from '../utils/jsonUtils';
-import { getRawHttpResponse, getResponseCopyText } from '../utils/httpUtils';
+import { getRawHttpResponse, getResponseCopyText, getResponseBodyBytes, formatBytes } from '../utils/httpUtils';
 import { isSseResponse } from '../utils/sseUtils';
 import { showToast } from '../utils/toast';
 import CodeEditor from './CodeEditor';
@@ -70,6 +70,9 @@ export default function ResponsePanel() {
           {response ? (
             <>
               <span className={`status-badge ${statusClass}`}>{response.status} {response.statusText}</span>
+              <span className="response-size" title={t('response.bodySizeHint')}>
+                {formatBytes(getResponseBodyBytes(response))}
+              </span>
               <span className="response-time" title={t('response.httpDurationHint')}>
                 {durationMs}ms
               </span>
