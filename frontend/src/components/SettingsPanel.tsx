@@ -14,6 +14,7 @@ const SHORTCUT_LABELS: Record<keyof ShortcutConfig, string> = {
   focusUrl: 'shortcut.focusUrl',
   focusFolderSearch: 'shortcut.focusFolderSearch',
   focusEnvironment: 'shortcut.focusEnvironment',
+  revealRequestInFolder: 'shortcut.revealRequestInFolder',
   toggleSettings: 'shortcut.toggleSettings',
   toggleResponse: 'shortcut.toggleResponse',
   toggleFolderSidebar: 'shortcut.toggleFolderSidebar',

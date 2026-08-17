@@ -10,6 +10,7 @@ export interface ShortcutConfig {
   focusUrl: string;
   focusFolderSearch: string;
   focusEnvironment: string;
+  revealRequestInFolder: string;
   toggleSettings: string;
   toggleResponse: string;
   toggleFolderSidebar: string;
@@ -30,6 +31,7 @@ export const defaultShortcuts: ShortcutConfig = {
   focusUrl: `${mod}+L`,
   focusFolderSearch: `${mod}+Shift+F`,
   focusEnvironment: `${mod}+Shift+E`,
+  revealRequestInFolder: `${mod}+Shift+L`,
   toggleSettings: `${mod}+,`,
   toggleResponse: 'Ctrl+`',
   toggleFolderSidebar: `${mod}+B`,
@@ -459,6 +461,12 @@ export function initKeyboardShortcuts(): () => void {
       if (useEnvironmentStore.getState().envModalOpen) return;
       if (useSettingsStore.getState().settingsOpen) return;
       window.dispatchEvent(new CustomEvent('app:focus-environment'));
+      return;
+    }
+
+    if (matchesShortcutCombo(e, shortcuts.revealRequestInFolder)) {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent('app:reveal-request-in-folder'));
       return;
     }
 

@@ -155,7 +155,7 @@ function findNodeById(nodes: TreeNode[], id: string): TreeNode | null {
 
 function TreeNode({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
   const {
-    toggleCollapse, toggleFolderSubtreeCollapse, setActiveNode, activeNodeId,
+    toggleCollapse, toggleFolderSubtreeCollapse, setActiveNode, activeNodeId, activePathIds,
     openContextMenu, closeContextMenu, contextMenu,
     addFolder, addRequest, renameNode, loadRequest,
     moveRequest, moveFolder, pendingRenameNodeId, consumePendingRename,
@@ -167,7 +167,7 @@ function TreeNode({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
   const hasDiskFile = !!folderNode?.fileName;
   const subtreeFullyCollapsed = folderNode ? isFolderSubtreeFullyCollapsed(folderNode) : false;
   const canDrag = !hasDiskFile;
-  const isActive = activeNodeId === node.id;
+  const isActive = activeNodeId === node.id || activePathIds.includes(node.id);
   const [renaming, setRenaming] = useState(false);
   const [editName, setEditName] = useState(node.name);
   const [hovered, setHovered] = useState(false);
@@ -491,8 +491,16 @@ export default function FolderSidebar() {
   const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    // Don't steal folder highlight while the user is filtering the tree.
+    if (searchQuery.trim()) return;
     revealNode(activeTabRequestNodeId);
-  }, [activeTabRequestNodeId, revealNode]);
+  }, [activeTabRequestNodeId, revealNode, searchQuery]);
+
+  useEffect(() => {
+    const onRevealRequestInFolder = () => setSearchQuery('');
+    window.addEventListener('app:reveal-request-in-folder', onRevealRequestInFolder);
+    return () => window.removeEventListener('app:reveal-request-in-folder', onRevealRequestInFolder);
+  }, []);
 
   useEffect(() => {
     const sidebar = sidebarRef.current;

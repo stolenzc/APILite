@@ -111,6 +111,26 @@ export function folderPathIds(nodes: TreeNode[], nodeId: string): string[] {
   return path.filter((n): n is TreeFolder => n.type === 'folder').map((n) => n.id);
 }
 
+/**
+ * Currently-visible path from root to `nodeId` (inclusive).
+ * Stops at the first collapsed folder — does not expand anything.
+ */
+function visibleRevealPathIds(folders: TreeNode[], nodeId: string): string[] {
+  const { node, path } = findNode(folders, nodeId);
+  if (!node || path.length === 0) return [];
+  const ids: string[] = [];
+  for (const n of path) {
+    ids.push(n.id);
+    if (n.type === 'folder' && n.collapsed) break;
+  }
+  return ids;
+}
+
+function sameIdList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+/** Expand every folder on the path to `nodeId` (in-memory only; not persisted). */
 function expandPathToNode(folders: TreeNode[], nodeId: string): TreeNode[] {
   const { node, path } = findNode(folders, nodeId);
   if (!node) return folders;
@@ -268,6 +288,8 @@ function findParentFolder(nodes: TreeNode[], childId: string): TreeFolder | null
 interface FolderStore {
   folders: TreeNode[];
   activeNodeId: string | null;
+  /** Visible path highlight from tab reveal (root → … → focus target). */
+  activePathIds: string[];
   /** When false, folder tree syncs with tabs but arrow keys do not navigate the tree. */
   folderKeyboardNav: boolean;
   contextMenu: { nodeId: string; x: number; y: number } | null;
@@ -296,6 +318,8 @@ interface FolderStore {
   setActiveNode: (id: string | null) => void;
   setFolderKeyboardNav: (enabled: boolean) => void;
   revealNode: (id: string | null) => void;
+  /** Expand all ancestor folders and highlight the full path including the request. */
+  expandAndRevealNode: (id: string | null) => void;
   loadRequest: (id: string) => HttpRequest | null;
   openContextMenu: (nodeId: string, x: number, y: number) => void;
   closeContextMenu: () => void;
@@ -310,6 +334,7 @@ interface FolderStore {
 export const useFolderStore = create<FolderStore>((set, get) => ({
   folders: [],
   activeNodeId: null,
+  activePathIds: [],
   folderKeyboardNav: false,
   contextMenu: null,
   pendingRenameNodeId: null,
@@ -352,6 +377,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
         folders: [...state.folders, root],
         pendingRenameNodeId: startRename ? id : state.pendingRenameNodeId,
         activeNodeId: id,
+        activePathIds: [id],
       }));
       const dir = getFoldersDir();
       if (!dir) return id;
@@ -388,6 +414,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       folders,
       pendingRenameNodeId: startRename ? folder.id : get().pendingRenameNodeId,
       activeNodeId: folder.id,
+      activePathIds: [folder.id],
     });
     void persistForNodeId(parentKey, folders).catch(err =>
       console.error('Failed to save folder:', err),
@@ -416,6 +443,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       folders,
       pendingRenameNodeId: startRename ? node.id : get().pendingRenameNodeId,
       activeNodeId: node.id,
+      activePathIds: [node.id],
     });
     void persistForNodeId(parentKey, folders).catch(err =>
       console.error('Failed to save request:', err),
@@ -495,6 +523,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     set({
       folders,
       activeNodeId: get().activeNodeId === id ? null : get().activeNodeId,
+      activePathIds: get().activeNodeId === id ? [] : get().activePathIds.filter((pathId) => pathId !== id),
     });
     const dir = getFoldersDir();
     if (!dir || !node) return;
@@ -616,26 +645,23 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     );
   },
 
-  setActiveNode: (activeNodeId) => set({ activeNodeId, folderKeyboardNav: true }),
+  setActiveNode: (activeNodeId) =>
+    set({
+      activeNodeId,
+      activePathIds: activeNodeId ? [activeNodeId] : [],
+      folderKeyboardNav: true,
+    }),
 
   setFolderKeyboardNav: (folderKeyboardNav) => set({ folderKeyboardNav }),
 
   revealNode: (nodeId) =>
     set((state) => {
-      let nextActiveId: string | null = null;
-      let nextFolders = state.folders;
-
-      if (nodeId) {
-        const { node } = findNode(state.folders, nodeId);
-        if (node) {
-          nextActiveId = nodeId;
-          nextFolders = expandPathToNode(state.folders, nodeId);
-        }
-      }
+      const nextPathIds = nodeId ? visibleRevealPathIds(state.folders, nodeId) : [];
+      const nextActiveId = nextPathIds.length > 0 ? nextPathIds[nextPathIds.length - 1]! : null;
 
       if (
         state.activeNodeId === nextActiveId &&
-        nextFolders === state.folders &&
+        sameIdList(state.activePathIds, nextPathIds) &&
         !state.folderKeyboardNav
       ) {
         return state;
@@ -643,7 +669,43 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
 
       return {
         activeNodeId: nextActiveId,
+        activePathIds: nextPathIds,
+        folderKeyboardNav: false,
+      };
+    }),
+
+  expandAndRevealNode: (nodeId) =>
+    set((state) => {
+      if (!nodeId) {
+        if (!state.activeNodeId && state.activePathIds.length === 0 && !state.folderKeyboardNav) {
+          return state;
+        }
+        return {
+          activeNodeId: null,
+          activePathIds: [],
+          folderKeyboardNav: false,
+        };
+      }
+
+      const { node, path } = findNode(state.folders, nodeId);
+      if (!node) return state;
+
+      const nextFolders = expandPathToNode(state.folders, nodeId);
+      const nextPathIds = path.map((n) => n.id);
+
+      if (
+        nextFolders === state.folders &&
+        state.activeNodeId === nodeId &&
+        sameIdList(state.activePathIds, nextPathIds) &&
+        !state.folderKeyboardNav
+      ) {
+        return state;
+      }
+
+      return {
         folders: nextFolders,
+        activeNodeId: nodeId,
+        activePathIds: nextPathIds,
         folderKeyboardNav: false,
       };
     }),

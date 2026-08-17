@@ -90,6 +90,27 @@ export default function App() {
   }, [setFolderSidebarOpen]);
 
   useEffect(() => {
+    const onRevealRequestInFolder = () => {
+      setFolderSidebarOpen(true);
+      const requestNodeId =
+        useStore.getState().tabs.find((t) => t.id === useStore.getState().activeTabId)
+          ?.requestNodeId ?? null;
+      if (!requestNodeId) return;
+      useFolderStore.getState().expandAndRevealNode(requestNodeId);
+      // Wait for sidebar mount / search clear / tree expand before scrolling.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document
+            .querySelector(`[data-folder-node-id="${CSS.escape(requestNodeId)}"]`)
+            ?.scrollIntoView({ block: 'nearest' });
+        });
+      });
+    };
+    window.addEventListener('app:reveal-request-in-folder', onRevealRequestInFolder);
+    return () => window.removeEventListener('app:reveal-request-in-folder', onRevealRequestInFolder);
+  }, [setFolderSidebarOpen]);
+
+  useEffect(() => {
     useStore.getState().syncHistoryRetention();
   }, []);
 
