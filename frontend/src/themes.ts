@@ -73,6 +73,16 @@ const syntax = {
     '--syntax-bracket': '#f8f8f2',
     '--syntax-def': '#66d9ef',
   },
+  eyecare: {
+    '--syntax-keyword': '#2b6e8a',
+    '--syntax-property': '#8b5e3c',
+    '--syntax-string': '#5a7a4a',
+    '--syntax-number': '#a67c52',
+    '--syntax-bool': '#2b6e8a',
+    '--syntax-comment': '#9a9288',
+    '--syntax-bracket': '#7a7268',
+    '--syntax-def': '#4a7d9a',
+  },
 } as const;
 
 export const themes: Record<string, { label: string; colors: ThemeColors }> = {
@@ -169,6 +179,25 @@ export const themes: Record<string, { label: string; colors: ThemeColors }> = {
       '--warning': '#e6db74',
       '--error': '#f92672',
       ...syntax.monokai,
+    },
+  },
+  eyecare: {
+    label: 'Eye Care',
+    colors: {
+      '--bg-primary': '#e8e4d8',
+      '--bg-secondary': '#f2efe6',
+      '--bg-tertiary': '#ddd8ca',
+      '--bg-input': '#eae6dc',
+      '--border-color': '#d4cdc0',
+      '--text-primary': '#3d3830',
+      '--text-secondary': '#5c564c',
+      '--text-muted': '#8a8278',
+      '--accent': '#5a8f7b',
+      '--accent-hover': '#4a7d6a',
+      '--success': '#6b9b6e',
+      '--warning': '#b8956a',
+      '--error': '#c45c5c',
+      ...syntax.eyecare,
     },
   },
 };

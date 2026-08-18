@@ -240,6 +240,7 @@ const messages: Record<Locale, Record<string, string>> = {
     'theme.nord': 'Nord',
     'theme.solarized': 'Solarized Dark',
     'theme.monokai': 'Monokai',
+    'theme.eyecare': 'Eye Care',
   },
   zh: {
     // App
@@ -477,6 +478,7 @@ const messages: Record<Locale, Record<string, string>> = {
     'theme.nord': 'Nord',
     'theme.solarized': 'Solarized Dark',
     'theme.monokai': 'Monokai',
+    'theme.eyecare': '护眼浅色',
   },
 };
 
