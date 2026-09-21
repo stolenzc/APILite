@@ -253,16 +253,16 @@ export const useStore = create<AppState>((set, get) => ({
     if (state.tabs.length < 2) return state;
     const idx = state.tabs.findIndex(t => t.id === state.activeTabId);
     const currentIdx = idx === -1 ? 0 : idx;
-    if (currentIdx <= 0) return state;
-    return { activeTabId: state.tabs[currentIdx - 1].id };
+    const prevIdx = (currentIdx - 1 + state.tabs.length) % state.tabs.length;
+    return { activeTabId: state.tabs[prevIdx].id };
   }),
 
   switchToNextTab: () => set(state => {
     if (state.tabs.length < 2) return state;
     const idx = state.tabs.findIndex(t => t.id === state.activeTabId);
     const currentIdx = idx === -1 ? 0 : idx;
-    if (currentIdx >= state.tabs.length - 1) return state;
-    return { activeTabId: state.tabs[currentIdx + 1].id };
+    const nextIdx = (currentIdx + 1) % state.tabs.length;
+    return { activeTabId: state.tabs[nextIdx].id };
   }),
 
   openTabFromFolder: (req, name, folderPath, requestNodeId) => set(state => {

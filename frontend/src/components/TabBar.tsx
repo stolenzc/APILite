@@ -108,12 +108,14 @@ export default function TabBar() {
       (el) => el instanceof HTMLElement && el.classList.contains('tab-item'),
     ) as HTMLDivElement[];
     const cRect = container.getBoundingClientRect();
+    // Count a tab when any part of it is clipped, not only when it is fully off-screen.
+    const edge = 1;
     let left = 0;
     let right = 0;
     for (const el of children) {
       const r = el.getBoundingClientRect();
-      if (r.right <= cRect.left) left++;
-      else if (r.left >= cRect.right) right++;
+      if (r.left < cRect.left - edge) left++;
+      if (r.right > cRect.right + edge) right++;
     }
     setHiddenLeft(left);
     setHiddenRight(right);
