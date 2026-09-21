@@ -97,6 +97,7 @@ export default function BodyFormTable(props: Props) {
                 <td>
                   <EnvVarField
                     type="text"
+                    expandOnFocus
                     placeholder={t('kv.key')}
                     value={row.key}
                     onValueChange={(val) => props.onUpdate(i, 'key', val)}
@@ -143,6 +144,7 @@ export default function BodyFormTable(props: Props) {
                   ) : (
                     <EnvVarField
                       type="text"
+                      expandOnFocus
                       placeholder={t('kv.value')}
                       value={row.value}
                       onValueChange={(val) => props.onUpdate(i, 'value', val)}

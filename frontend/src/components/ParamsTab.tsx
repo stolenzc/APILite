@@ -37,6 +37,7 @@ export default function ParamsTab() {
               <td>
                 <EnvVarField
                   type="text"
+                  expandOnFocus
                   placeholder={t('kv.key')}
                   value={p.key}
                   onValueChange={(val) => handleChange(i, 'key', val)}
@@ -46,6 +47,7 @@ export default function ParamsTab() {
               <td>
                 <EnvVarField
                   type="text"
+                  expandOnFocus
                   placeholder={t('kv.value')}
                   value={p.value}
                   onValueChange={(val) => handleChange(i, 'value', val)}

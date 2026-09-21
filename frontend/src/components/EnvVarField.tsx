@@ -1,4 +1,14 @@
-import { useRef, useEffect, useCallback, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import {
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useCallback,
+  type InputHTMLAttributes,
+  type TextareaHTMLAttributes,
+  type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useEnvVarSuggest } from '../hooks/useEnvVarSuggest';
 import { useEnvVarCaretSuggestStyle } from '../hooks/useEnvVarCaretSuggestStyle';
@@ -6,12 +16,15 @@ import { useResolvedEnvNames } from '../hooks/useResolvedEnvNames';
 import EnvVarSuggestList from './EnvVarSuggestList';
 import { isImeComposing } from '../utils/keyboard';
 import { parseEnvSegments } from '../utils/envInterpolation';
+import { elementTextOverflows } from '../utils/inputOverflow';
 
 type CommonProps = {
   value: string;
   onValueChange: (value: string) => void;
   onSuggestOpenChange?: (open: boolean) => void;
   suggestListId?: string;
+  /** Focus expands into a textarea only when the value is wider than the field. */
+  expandOnFocus?: boolean;
 };
 
 type InputProps = CommonProps &
@@ -51,13 +64,19 @@ function useEnvFieldSuggest(
 function EnvVarBackdrop({
   value,
   resolvedNames,
+  backdropRef,
 }: {
   value: string;
   resolvedNames: Set<string>;
+  backdropRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const segments = parseEnvSegments(value);
   return (
-    <div className="env-var-backdrop" aria-hidden="true">
+    <div
+      ref={backdropRef}
+      className="env-var-backdrop"
+      aria-hidden="true"
+    >
       {segments.map((seg, i) => {
         if (seg.type === 'text') {
           // Render as text; append a zero-width char at end if the segment
@@ -137,26 +156,32 @@ function EnvVarSuggestDropdown({
 
 export function EnvVarField(props: EnvVarFieldProps) {
   const resolvedNames = useResolvedEnvNames();
+  const expandOnFocus = props.expandOnFocus === true;
+  const [expanded, setExpanded] = useState(false);
+  // Set while moving focus from the single-line input to the expanded editor,
+  // so the input's blur does not immediately collapse it.
+  const handoffRef = useRef(false);
+  const pendingSelection = useRef<{ start: number; end: number } | null>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+
+  const {
+    value,
+    onValueChange,
+    onSuggestOpenChange,
+    suggestListId,
+    className,
+  } = props;
+
+  const { inputRef, envSuggest, envSuggestIndex, setEnvSuggestIndex, applyEnvSuggestion, handleEnvKeyDown, onChangeWithSuggest, envInputHandlers, isOpen } =
+    useEnvFieldSuggest(value, onValueChange, onSuggestOpenChange);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const syncScroll = useBackdropScrollSync(inputRef, backdropRef, value);
 
   if (props.as === 'textarea') {
-    const {
-      as: _,
-      value,
-      onValueChange,
-      onSuggestOpenChange,
-      suggestListId,
-      onKeyDown,
-      className,
-      ...rest
-    } = props;
-    const { inputRef, envSuggest, envSuggestIndex, setEnvSuggestIndex, applyEnvSuggestion, handleEnvKeyDown, onChangeWithSuggest, envInputHandlers, isOpen } =
-      useEnvFieldSuggest(value, onValueChange, onSuggestOpenChange);
-    const backdropRef = useRef<HTMLDivElement>(null);
-    const syncScroll = useBackdropScrollSync(inputRef, backdropRef, value);
-
+    const { as: _, onKeyDown, expandOnFocus: _e, ...rest } = props;
     return (
       <div className="env-var-field">
-        <EnvVarBackdrop value={value} resolvedNames={resolvedNames} />
+        <EnvVarBackdrop value={value} resolvedNames={resolvedNames} backdropRef={backdropRef} />
         <textarea
           {...rest}
           ref={inputRef as React.RefObject<HTMLTextAreaElement>}
@@ -190,41 +215,172 @@ export function EnvVarField(props: EnvVarFieldProps) {
     );
   }
 
-  const {
-    as: _,
-    value,
-    onValueChange,
-    onSuggestOpenChange,
-    suggestListId,
-    onKeyDown,
-    className,
-    ...rest
-  } = props;
-  const { inputRef, envSuggest, envSuggestIndex, setEnvSuggestIndex, applyEnvSuggestion, handleEnvKeyDown, onChangeWithSuggest, envInputHandlers, isOpen } =
-    useEnvFieldSuggest(value, onValueChange, onSuggestOpenChange);
-  const backdropRef = useRef<HTMLDivElement>(null);
-  const syncScroll = useBackdropScrollSync(inputRef, backdropRef, value);
+  const { as: _, onKeyDown, onFocus, onBlur, expandOnFocus: _e, type: _type, ...rest } = props;
+
+  const beginExpand = (el: HTMLInputElement) => {
+    handoffRef.current = true;
+    pendingSelection.current = {
+      start: el.selectionStart ?? value.length,
+      end: el.selectionEnd ?? value.length,
+    };
+    setExpanded(true);
+  };
+
+  const beginCollapse = (el: HTMLTextAreaElement) => {
+    handoffRef.current = true;
+    pendingSelection.current = {
+      start: el.selectionStart ?? value.length,
+      end: el.selectionEnd ?? value.length,
+    };
+    setExpanded(false);
+  };
+
+  const syncExpandedToOverflow = () => {
+    if (!expandOnFocus) return;
+    const el = inputRef.current;
+    if (!el || document.activeElement !== el) return;
+    const overflows = elementTextOverflows(el);
+    if (!expanded && el instanceof HTMLInputElement && overflows) beginExpand(el);
+    else if (expanded && el instanceof HTMLTextAreaElement && !overflows) beginCollapse(el);
+  };
+
+  useLayoutEffect(() => {
+    if (!expandOnFocus || !pendingSelection.current) return;
+    const el = inputRef.current;
+    if (!el) return;
+    const want = expanded ? 'TEXTAREA' : 'INPUT';
+    if (el.tagName !== want) return;
+    const { start, end } = pendingSelection.current;
+    pendingSelection.current = null;
+    el.focus();
+    try {
+      el.setSelectionRange(start, end);
+    } catch {
+      /* ignore */
+    }
+    handoffRef.current = false;
+  }, [expanded, expandOnFocus, inputRef]);
+
+  const handleInputFocus = (e: FocusEvent<HTMLInputElement>) => {
+    onFocus?.(e);
+    if (!expandOnFocus || expanded) return;
+    const el = e.currentTarget;
+    // Wait until the click has placed the caret, then expand only if needed.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== el) return;
+      if (!elementTextOverflows(el)) return;
+      beginExpand(el);
+    });
+  };
+
+  useEffect(() => {
+    syncExpandedToOverflow();
+  }, [value, expandOnFocus, expanded, inputRef]);
+
+  useEffect(() => {
+    if (!expandOnFocus) return;
+    const root = fieldRef.current;
+    if (!root) return;
+    const ro = new ResizeObserver(() => syncExpandedToOverflow());
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [expandOnFocus, expanded, value]);
+
+  const handleInputBlur = (e: FocusEvent<HTMLInputElement>) => {
+    if (handoffRef.current) return;
+    envInputHandlers.onBlur();
+    onBlur?.(e);
+  };
+
+  const handleTextareaBlur = (e: FocusEvent<HTMLTextAreaElement>) => {
+    if (handoffRef.current) return;
+    envInputHandlers.onBlur();
+    setExpanded(false);
+    onBlur?.(e as unknown as FocusEvent<HTMLInputElement>);
+  };
+
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (isImeComposing(e)) return;
+    if (handleEnvKeyDown(e)) return;
+    if (expandOnFocus && expanded && e.key === 'Enter' && !e.shiftKey) {
+      onKeyDown?.(e as ReactKeyboardEvent<HTMLInputElement>);
+      if (!e.defaultPrevented) e.preventDefault();
+      return;
+    }
+    onKeyDown?.(e as ReactKeyboardEvent<HTMLInputElement>);
+  };
+
+  const wrapClass = [
+    'env-var-field',
+    expandOnFocus ? 'env-var-field--expandable' : '',
+    expanded ? 'env-var-field--expanded' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const inputClass = ['env-var-input', className ?? ''].filter(Boolean).join(' ');
+  const textareaClass = [
+    'env-var-input',
+    'env-var-input--textarea',
+    'env-var-input--expanded',
+    className ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="env-var-field">
-      <EnvVarBackdrop value={value} resolvedNames={resolvedNames} />
-      <input
-        {...rest}
-        ref={inputRef as React.RefObject<HTMLInputElement>}
-        className={`env-var-input ${className ?? ''}`.trim()}
-        value={value}
-        onChange={onChangeWithSuggest}
-        onScroll={syncScroll}
-        {...envInputHandlers}
-        onKeyDown={(e) => {
-          if (isImeComposing(e)) return;
-          if (handleEnvKeyDown(e)) return;
-          onKeyDown?.(e);
-        }}
-        aria-autocomplete="list"
-        aria-expanded={isOpen}
-        autoComplete="off"
-      />
+    <div className={wrapClass} ref={fieldRef}>
+      {!expanded && (
+        <EnvVarBackdrop value={value} resolvedNames={resolvedNames} backdropRef={backdropRef} />
+      )}
+      {expandOnFocus && expanded ? (
+        <textarea
+          name={rest.name}
+          id={rest.id}
+          placeholder={rest.placeholder}
+          disabled={rest.disabled}
+          readOnly={rest.readOnly}
+          required={rest.required}
+          autoFocus={rest.autoFocus}
+          tabIndex={rest.tabIndex}
+          title={rest.title}
+          spellCheck={rest.spellCheck}
+          className={textareaClass}
+          ref={inputRef as React.RefObject<HTMLTextAreaElement>}
+          value={value}
+          onChange={onChangeWithSuggest}
+          onScroll={syncScroll}
+          onSelect={envInputHandlers.onSelect}
+          onClick={envInputHandlers.onClick}
+          onBlur={handleTextareaBlur}
+          onKeyDown={handleKeyDown}
+          onPaste={rest.onPaste as TextareaHTMLAttributes<HTMLTextAreaElement>['onPaste']}
+          rows={4}
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          autoComplete="off"
+        />
+      ) : (
+        <input
+          {...rest}
+          ref={inputRef as React.RefObject<HTMLInputElement>}
+          className={inputClass}
+          value={value}
+          onChange={onChangeWithSuggest}
+          onScroll={syncScroll}
+          onSelect={envInputHandlers.onSelect}
+          onClick={envInputHandlers.onClick}
+          onFocus={expandOnFocus ? handleInputFocus : onFocus}
+          onBlur={expandOnFocus ? handleInputBlur : (e) => {
+            envInputHandlers.onBlur();
+            onBlur?.(e);
+          }}
+          onKeyDown={handleKeyDown}
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          autoComplete="off"
+        />
+      )}
       {isOpen && envSuggest && (
         <EnvVarSuggestDropdown
           inputRef={inputRef}

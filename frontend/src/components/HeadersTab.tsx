@@ -6,6 +6,7 @@ import { matchHeaders } from '../constants';
 import { matchHeaderValues } from '../utils/headerValues';
 import { t } from '../i18n';
 import { EnvVarField } from './EnvVarField';
+import ExpandablePlainInput from './ExpandablePlainInput';
 import KvTableWrap, { KvTableColGroup } from './KvTableWrap';
 import { useDropdownAnchorStyle } from '../hooks/useDropdownAnchorStyle';
 import { isImeComposing } from '../utils/keyboard';
@@ -195,6 +196,7 @@ export default function HeadersTab() {
               >
                 <EnvVarField
                   type="text"
+                  expandOnFocus
                   placeholder={t('kv.key')}
                   value={h.key}
                   onValueChange={(val) => {
@@ -218,6 +220,7 @@ export default function HeadersTab() {
               >
                 <EnvVarField
                   type="text"
+                  expandOnFocus
                   placeholder={t('kv.value')}
                   value={h.value}
                   onValueChange={(val) => {
@@ -236,10 +239,9 @@ export default function HeadersTab() {
                 />
               </td>
               <td className="kv-table-note-cell">
-                <input
-                  type="text"
+                <ExpandablePlainInput
                   value={h.note ?? ''}
-                  onChange={(e) => updateHeader(i, 'note', e.target.value)}
+                  onChange={(val) => updateHeader(i, 'note', val)}
                 />
               </td>
               <td>

@@ -35,7 +35,7 @@ export default function UrlBar() {
     [],
   );
 
-  const handlePaste = async (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = async (e: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const text = e.clipboardData.getData('text');
     if (!isCurlCommand(text)) return;
     e.preventDefault();
@@ -74,6 +74,7 @@ export default function UrlBar() {
         <EnvVarField
           className="url-input"
           type="text"
+          expandOnFocus
           placeholder={t('url.placeholder')}
           value={requestUrl}
           onValueChange={(val) => {
@@ -83,9 +84,9 @@ export default function UrlBar() {
           onPaste={handlePaste}
           onKeyDown={async (e) => {
             if (isImeComposing(e)) return;
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
               if (isCurlCommand(requestUrl)) {
-                e.preventDefault();
                 await applyCurlCommand(requestUrl);
               } else {
                 handleSend();

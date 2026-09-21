@@ -3,6 +3,7 @@ import { useEnvironmentStore } from '../store/useEnvironmentStore';
 import { isVariableInEnv } from '../utils/environmentScope';
 import { t } from '../i18n';
 import { useModalOverlayDismiss } from '../utils/modalOverlayDismiss';
+import ExpandablePlainInput from './ExpandablePlainInput';
 
 type EnvDragKind = 'row' | 'col';
 
@@ -131,7 +132,7 @@ const monoInputStyle: React.CSSProperties = {
   fontFamily: 'var(--font-mono)',
 };
 
-function focusEnvInput(e: React.MouseEvent<HTMLInputElement>) {
+function focusEnvInput(e: React.MouseEvent<HTMLInputElement | HTMLTextAreaElement>) {
   const input = e.currentTarget;
   if (document.activeElement !== input) {
     // Not yet focused: take focus without scrolling the container, then
@@ -372,10 +373,9 @@ export default function EnvironmentModal() {
                       >
                         ⋮⋮
                       </span>
-                      <input
-                        type="text"
+                      <ExpandablePlainInput
                         value={col.name}
-                        onChange={(e) => renameEnvironmentColumn(col.id, e.target.value)}
+                        onChange={(val) => renameEnvironmentColumn(col.id, val)}
                         onMouseDown={focusEnvInput}
                         style={inputStyle}
                       />
@@ -406,13 +406,13 @@ export default function EnvironmentModal() {
                       >
                         ⋮⋮
                       </span>
-                      <input
-                        type="text"
+                      <ExpandablePlainInput
                         placeholder="base_url"
                         value={row.key}
-                        onChange={(e) => updateVariableKey(row.id, e.target.value)}
+                        onChange={(val) => updateVariableKey(row.id, val)}
                         onMouseDown={focusEnvInput}
                         style={monoInputStyle}
+                        mono
                       />
                     </div>
                   </td>
@@ -425,13 +425,13 @@ export default function EnvironmentModal() {
                         onContextMenu={(e) => openCellContextMenu(e, row.id, col.id, inEnv)}
                       >
                         {inEnv ? (
-                          <input
-                            type="text"
+                          <ExpandablePlainInput
                             placeholder="{{base_url}}:8001"
                             value={row.valuesByEnvId[col.id] ?? ''}
-                            onChange={(e) => updateCell(row.id, col.id, e.target.value)}
+                            onChange={(val) => updateCell(row.id, col.id, val)}
                             onMouseDown={focusEnvInput}
                             style={monoInputStyle}
+                            mono
                           />
                         ) : (
                           <button

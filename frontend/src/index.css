@@ -1209,6 +1209,58 @@ body {
   min-width: 0;
 }
 
+.env-var-field--expanded {
+  z-index: 6;
+}
+
+/* Expanded editor shows real glyphs so the caret cannot drift from a backdrop. */
+.env-var-field.env-var-field--expanded > textarea.env-var-input {
+  color: var(--text-primary) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  caret-color: var(--text-primary);
+}
+
+.env-var-field--expanded > textarea.env-var-input--expanded {
+  min-height: 64px;
+  max-height: 160px;
+  height: auto;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  resize: vertical;
+  overflow: auto;
+}
+
+.expandable-plain-input {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.expandable-plain-input__field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+}
+
+.expandable-plain-input--expanded {
+  z-index: 6;
+}
+
+.expandable-plain-input--expanded .expandable-plain-input__field {
+  min-height: 64px;
+  max-height: 160px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  resize: vertical;
+  overflow: auto;
+}
+
+
 /*
  * Env-var chip backdrop — mirrors the input with {{var}} rendered as colored pills.
  * The input text is transparent; the backdrop shows styled text and chips.
@@ -1457,6 +1509,19 @@ body {
   outline: none;
 }
 
+.url-bar-url-field .env-var-field--expanded > textarea.url-input {
+  min-height: 64px;
+  max-height: 160px;
+  height: auto;
+  line-height: 20px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  resize: vertical;
+  overflow: auto;
+}
+
 .btn {
   padding: 8px 16px;
   border: none;
@@ -1643,6 +1708,11 @@ body {
   height: 34px;
 }
 
+.kv-table tbody tr:has(.env-var-field--expanded),
+.kv-table tbody tr:has(.expandable-plain-input--expanded) {
+  height: auto;
+}
+
 .kv-table td {
   padding: 6px 8px;
   background: var(--bg-secondary);
@@ -1658,6 +1728,14 @@ body {
   padding: 0 6px;
   height: 34px;
   transition: background 0.12s ease;
+}
+
+.kv-table tbody td:has(.env-var-field--expanded),
+.kv-table tbody td:has(.expandable-plain-input--expanded) {
+  height: auto;
+  min-height: 34px;
+  padding: 4px 6px;
+  vertical-align: top;
 }
 
 .kv-table tbody td:has(.env-var-field) .env-var-field,
@@ -1727,7 +1805,9 @@ input[type="checkbox"].kv-checkbox-lg {
 }
 
 .kv-table .env-var-field input,
-.kv-table input[type="text"] {
+.kv-table .env-var-field textarea,
+.kv-table input[type="text"],
+.kv-table .expandable-plain-input__field {
   display: block;
   width: 100%;
   height: 100%;
@@ -1744,8 +1824,26 @@ input[type="checkbox"].kv-checkbox-lg {
   line-height: 34px;
 }
 
+.kv-table .env-var-field textarea.env-var-input--expanded,
+.kv-table .expandable-plain-input--expanded .expandable-plain-input__field {
+  height: auto;
+  min-height: 72px;
+  max-height: 160px;
+  line-height: 20px;
+  padding: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  resize: vertical;
+  overflow: auto;
+  color: var(--text-primary);
+  -webkit-text-fill-color: var(--text-primary);
+}
+
 .kv-table .env-var-field input:focus,
-.kv-table input[type="text"]:focus {
+.kv-table .env-var-field textarea:focus,
+.kv-table input[type="text"]:focus,
+.kv-table .expandable-plain-input__field:focus {
   background: transparent;
   box-shadow: none;
 }
@@ -3307,16 +3405,19 @@ input[type="checkbox"].kv-checkbox-lg {
   overflow-anchor: none;
 }
 
-.env-matrix-scroll input {
+.env-matrix-scroll input,
+.env-matrix-scroll textarea {
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.env-matrix-scroll input:focus {
+.env-matrix-scroll input:focus,
+.env-matrix-scroll textarea:focus {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .env-matrix-scroll--dragging input,
+.env-matrix-scroll--dragging textarea,
 .env-matrix-scroll--dragging button:not(.env-drag-handle) {
   pointer-events: none;
 }
@@ -3355,6 +3456,17 @@ input[type="checkbox"].kv-checkbox-lg {
   border-bottom: 1px solid var(--border-color);
   vertical-align: top;
   text-align: left;
+}
+
+.env-matrix-scroll .expandable-plain-input--expanded .expandable-plain-input__field {
+  min-height: 72px;
+  max-height: 160px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  resize: vertical;
+  overflow: auto;
 }
 
 .env-matrix-table thead th {
@@ -3417,7 +3529,8 @@ input[type="checkbox"].kv-checkbox-lg {
   min-width: 140px;
 }
 
-.env-matrix-col-head input {
+.env-matrix-col-head input,
+.env-matrix-col-head .expandable-plain-input {
   flex: 1;
   min-width: 0;
 }
@@ -3426,7 +3539,8 @@ input[type="checkbox"].kv-checkbox-lg {
   align-items: center;
 }
 
-.env-matrix-row-head input {
+.env-matrix-row-head input,
+.env-matrix-row-head .expandable-plain-input {
   flex: 1;
   min-width: 100px;
 }
