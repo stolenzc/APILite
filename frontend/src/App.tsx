@@ -219,20 +219,11 @@ export default function App() {
       const activeTab = tabState.tabs.find(t => t.id === tabState.activeTabId);
       if (!activeTab) return;
 
-      let requestNodeId = activeTab.requestNodeId;
-      let name = activeTab.name;
-      if (!requestNodeId) {
-        const activeNodeId = useFolderStore.getState().activeNodeId;
-        if (activeNodeId) {
-          const node = useFolderStore.getState().getRequestNode(activeNodeId);
-          if (node) {
-            requestNodeId = node.id;
-            name = node.name;
-          }
-        }
-      }
-
-      if (requestNodeId && saveActiveTabToFolder(requestNodeId, name)) {
+      // Only auto-save when this tab is already linked to a folder request.
+      // Never fall back to sidebar activeNodeId (e.g. a search highlight) — that
+      // overwrote unrelated saved requests when Cmd+S was used on an unsaved tab.
+      const requestNodeId = activeTab.requestNodeId;
+      if (requestNodeId && saveActiveTabToFolder(requestNodeId, activeTab.name)) {
         setToast('Saved!');
         if (toastTimer.current) clearTimeout(toastTimer.current);
         toastTimer.current = setTimeout(() => setToast(''), 1500);

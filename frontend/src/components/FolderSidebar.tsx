@@ -220,6 +220,9 @@ function TreeNode({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
       if (req) {
         const path = getFolderPath(useFolderStore.getState().folders, node.id);
         openTabFromFolder(req, node.name, path, node.id);
+        // Click path keeps focus on the search input (mousedown preventDefault for
+        // drag); move into the request editor like the Enter-to-open path does.
+        dispatchFocusUrl();
       }
     }
   }, [isFolder, node.id, node.name, toggleCollapse, setActiveNode, loadRequest, openTabFromFolder]);
@@ -484,17 +487,58 @@ export default function FolderSidebar() {
   const folderSidebarWidth = useSettingsStore((s) => s.folderSidebarWidth);
   const { folders, addFolder, toggleAllFoldersCollapse, activeNodeId, revealNode, setFolderKeyboardNav } = useFolderStore();
   const focusFolderSearch = useSettingsStore((s) => s.shortcuts.focusFolderSearch);
+  const activeTabId = useStore((s) => s.activeTabId);
   const activeTabRequestNodeId = useStore(
     (s) => s.tabs.find((t) => t.id === s.activeTabId)?.requestNodeId ?? null,
   );
   const [searchQuery, setSearchQuery] = useState('');
   const sidebarRef = useRef<HTMLElement>(null);
+  const prevActiveTabIdRef = useRef(activeTabId);
+
+  const visibleFolders = useMemo(
+    () => filterFolderTree(folders, searchQuery),
+    [folders, searchQuery],
+  );
+
+  const searching = searchQuery.trim().length > 0;
 
   useEffect(() => {
-    // Don't steal folder highlight while the user is filtering the tree.
-    if (searchQuery.trim()) return;
-    revealNode(activeTabRequestNodeId);
-  }, [activeTabRequestNodeId, revealNode, searchQuery]);
+    if (!searching) {
+      revealNode(activeTabRequestNodeId);
+      return;
+    }
+    // Keep the search query; only sync highlight against current results.
+    if (activeTabRequestNodeId && nodeInTree(visibleFolders, activeTabRequestNodeId)) {
+      const state = useFolderStore.getState();
+      if (
+        state.activeNodeId === activeTabRequestNodeId &&
+        state.activePathIds.length === 1 &&
+        state.activePathIds[0] === activeTabRequestNodeId
+      ) {
+        return;
+      }
+      useFolderStore.setState({
+        activeNodeId: activeTabRequestNodeId,
+        activePathIds: [activeTabRequestNodeId],
+        folderKeyboardNav: false,
+      });
+    } else {
+      revealNode(null);
+    }
+  }, [activeTabRequestNodeId, revealNode, searching, visibleFolders]);
+
+  // Switching/closing tabs must leave search keyboard context (blur only — keep query).
+  useEffect(() => {
+    const prevTabId = prevActiveTabIdRef.current;
+    prevActiveTabIdRef.current = activeTabId;
+    if (prevTabId === activeTabId) return;
+
+    const input = document.querySelector<HTMLInputElement>('.sidebar-folder-search-input');
+    if (input && document.activeElement === input) {
+      input.blur();
+    }
+    setFolderKeyboardNav(false);
+  }, [activeTabId, setFolderKeyboardNav]);
 
   useEffect(() => {
     const onRevealRequestInFolder = () => setSearchQuery('');
@@ -518,13 +562,6 @@ export default function FolderSidebar() {
     if (e.button !== 0) return;
     setFolderKeyboardNav(true);
   }, [setFolderKeyboardNav]);
-
-  const visibleFolders = useMemo(
-    () => filterFolderTree(folders, searchQuery),
-    [folders, searchQuery],
-  );
-
-  const searching = searchQuery.trim().length > 0;
   const allFoldersCollapsed = useMemo(
     () => areAllFoldersCollapsed(folders),
     [folders],
@@ -635,18 +672,6 @@ export default function FolderSidebar() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [keyboardList, searching]);
-
-  /** Only clear search when switching tabs (or folders reload): if the new active node is hidden by the current filter. Never clear while the user is typing (that would use stale activeTabRequestNodeId with changing visibleFolders). */
-  useEffect(() => {
-    if (!activeTabRequestNodeId) return;
-    setSearchQuery((q) => {
-      const trimmed = q.trim();
-      if (!trimmed) return q;
-      const filtered = filterFolderTree(folders, q);
-      if (!nodeInTree(filtered, activeTabRequestNodeId)) return '';
-      return q;
-    });
-  }, [activeTabRequestNodeId, folders]);
 
   useEffect(() => {
     if (!activeNodeId) return;
