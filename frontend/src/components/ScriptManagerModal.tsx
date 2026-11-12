@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useScriptStore } from '../store/useScriptStore';
 import { useModalOverlayDismiss } from '../utils/modalOverlayDismiss';
+import { showToast } from '../utils/toast';
 import { t } from '../i18n';
 import { isTauri } from '../tauri/setupMenu';
 
@@ -18,6 +19,7 @@ export default function ScriptManagerModal() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [fileName, setFileName] = useState('');
   const [description, setDescription] = useState('');
   const [source, setSource] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -31,6 +33,7 @@ export default function ScriptManagerModal() {
       if (!entry) return;
       setSelectedId(id);
       setName(entry.name);
+      setFileName(entry.file);
       setDescription(entry.description);
       setDirty(false);
       try {
@@ -64,8 +67,24 @@ export default function ScriptManagerModal() {
     if (!selectedId) return;
     setSaving(true);
     try {
-      await updateScript(selectedId, { name, description, source });
+      const entry = await updateScript(selectedId, {
+        name,
+        description,
+        file: fileName,
+        source,
+      });
+      setName(entry.name);
+      setFileName(entry.file);
+      setDescription(entry.description);
       setDirty(false);
+    } catch (err) {
+      const message =
+        typeof err === 'string'
+          ? err
+          : err instanceof Error
+            ? err.message
+            : String(err ?? '');
+      showToast(message || t('scripts.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -80,6 +99,7 @@ export default function ScriptManagerModal() {
     else {
       setSelectedId(null);
       setName('');
+      setFileName('');
       setDescription('');
       setSource('');
     }
@@ -120,6 +140,7 @@ export default function ScriptManagerModal() {
                     onClick={() => void loadEditor(sc.id)}
                   >
                     <span className="script-list-name">{sc.name}</span>
+                    <span className="script-list-file">{sc.file}</span>
                     {sc.description ? (
                       <span className="script-list-desc">{sc.description}</span>
                     ) : null}
@@ -142,6 +163,20 @@ export default function ScriptManagerModal() {
                       setDirty(true);
                     }}
                   />
+                </label>
+                <label className="script-field-label">
+                  {t('scripts.file')}
+                  <input
+                    className="script-field-input script-field-input--mono"
+                    value={fileName}
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setFileName(e.target.value);
+                      setDirty(true);
+                    }}
+                    placeholder={t('scripts.filePlaceholder')}
+                  />
+                  <span className="script-field-hint">{t('scripts.fileHint')}</span>
                 </label>
                 <label className="script-field-label">
                   {t('scripts.description')}

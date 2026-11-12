@@ -259,9 +259,10 @@ fn scripts_update(
     id: String,
     name: Option<String>,
     description: Option<String>,
+    file: Option<String>,
     source: Option<String>,
 ) -> Result<scripts::ScriptEntry, String> {
-    scripts::update_script(&data_dir, &id, name, description, source)
+    scripts::update_script(&data_dir, &id, name, description, file, source)
 }
 
 #[tauri::command]

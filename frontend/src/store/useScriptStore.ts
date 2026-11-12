@@ -18,8 +18,8 @@ interface ScriptState {
   createScript: (name: string, description: string) => Promise<ScriptEntry>;
   updateScript: (
     id: string,
-    patch: { name?: string; description?: string; source?: string },
-  ) => Promise<void>;
+    patch: { name?: string; description?: string; file?: string; source?: string },
+  ) => Promise<ScriptEntry>;
   deleteScript: (id: string) => Promise<void>;
   readSource: (id: string) => Promise<string>;
 }
@@ -88,11 +88,13 @@ export const useScriptStore = create<ScriptState>((set) => ({
       id,
       name: patch.name ?? null,
       description: patch.description ?? null,
+      file: patch.file ?? null,
       source: patch.source ?? null,
     });
     set((s) => ({
       scripts: s.scripts.map((sc) => (sc.id === id ? entry : sc)),
     }));
+    return entry;
   },
 
   deleteScript: async (id) => {

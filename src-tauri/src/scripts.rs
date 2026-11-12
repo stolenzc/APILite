@@ -83,6 +83,26 @@ fn sanitize_filename(stem: &str) -> String {
     out
 }
 
+/// Normalize a user-provided script file name to a single `*.py` basename.
+fn normalize_script_file_name(input: &str) -> Result<String, String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err("File name is empty".to_string());
+    }
+    if trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("..") {
+        return Err("File name must not contain path separators".to_string());
+    }
+    let stem = trimmed
+        .strip_suffix(".py")
+        .or_else(|| trimmed.strip_suffix(".PY"))
+        .unwrap_or(trimmed);
+    let file = format!("{}.py", sanitize_filename(stem));
+    if file.starts_with('.') || file == MANIFEST_FILE {
+        return Err(format!("Reserved file name: {file}"));
+    }
+    Ok(file)
+}
+
 fn unique_file_name(data_dir: &str, stem: &str) -> Result<String, String> {
     let dir = script_runner::scripts_dir(data_dir);
     let base = sanitize_filename(stem);
@@ -141,25 +161,52 @@ pub fn update_script(
     id: &str,
     name: Option<String>,
     description: Option<String>,
+    file: Option<String>,
     source: Option<String>,
 ) -> Result<ScriptEntry, String> {
     let mut manifest = load_manifest(data_dir)?;
-    let entry = manifest
+    let entry_idx = manifest
         .scripts
-        .iter_mut()
-        .find(|s| s.id == id)
+        .iter()
+        .position(|s| s.id == id)
         .ok_or_else(|| "Script not found".to_string())?;
+
     if let Some(n) = name {
-        entry.name = n;
+        manifest.scripts[entry_idx].name = n;
     }
     if let Some(d) = description {
-        entry.description = d;
+        manifest.scripts[entry_idx].description = d;
     }
-    entry.updated_at = now_ms();
-    let file = entry.file.clone();
-    let entry_clone = entry.clone();
+
+    if let Some(raw_file) = file {
+        let new_file = normalize_script_file_name(&raw_file)?;
+        let old_file = manifest.scripts[entry_idx].file.clone();
+        if new_file != old_file {
+            if manifest
+                .scripts
+                .iter()
+                .any(|s| s.id != id && s.file == new_file)
+            {
+                return Err(format!("File name already used: {new_file}"));
+            }
+            let dir = script_runner::scripts_dir(data_dir);
+            let from = dir.join(&old_file);
+            let to = dir.join(&new_file);
+            if to.exists() {
+                return Err(format!("File already exists: {new_file}"));
+            }
+            if from.is_file() {
+                fs::rename(&from, &to).map_err(|e| format!("Failed to rename script file: {e}"))?;
+            }
+            manifest.scripts[entry_idx].file = new_file;
+        }
+    }
+
+    manifest.scripts[entry_idx].updated_at = now_ms();
+    let file_for_write = manifest.scripts[entry_idx].file.clone();
+    let entry_clone = manifest.scripts[entry_idx].clone();
     if let Some(src) = source {
-        let path = script_runner::scripts_dir(data_dir).join(&file);
+        let path = script_runner::scripts_dir(data_dir).join(&file_for_write);
         fs::write(path, src).map_err(|e| e.to_string())?;
     }
     save_manifest(data_dir, &manifest)?;
@@ -173,11 +220,8 @@ pub fn delete_script(data_dir: &str, id: &str) -> Result<(), String> {
         .iter()
         .position(|s| s.id == id)
         .ok_or_else(|| "Script not found".to_string())?;
-    let removed = manifest.scripts.remove(idx);
-    let path = script_runner::scripts_dir(data_dir).join(&removed.file);
-    if path.is_file() {
-        let _ = fs::remove_file(path);
-    }
+    // Keep the .py on disk; only unregister from scripts.json.
+    manifest.scripts.remove(idx);
     save_manifest(data_dir, &manifest)
 }
 

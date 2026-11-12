@@ -3795,6 +3795,18 @@ th.env-col-drop-target {
   font-weight: 600;
 }
 
+.script-list-file {
+  display: block;
+  font-size: 11px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  color: var(--text-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
 .script-list-desc {
   font-size: 11px;
   color: var(--text-muted);
@@ -3831,10 +3843,21 @@ th.env-col-drop-target {
   transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
 
+.script-field-input--mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
 .script-field-input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
   outline: none;
+}
+
+.script-field-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
 }
 
 .script-source-editor {
