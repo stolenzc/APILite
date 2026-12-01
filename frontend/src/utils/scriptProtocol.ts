@@ -1,4 +1,4 @@
-import type { BodyType, HttpMethod, HttpRequest, KeyValue } from '../types';
+import type { BodyType, HttpMethod, HttpRequest, HttpResponse, KeyValue } from '../types';
 import { emptyKeyValue, normalizeHttpRequest } from './normalizeRequest';
 import { withTrailingEmptyRow } from './kvRows';
 import { jsoncToStrictJson, parseJsonc } from './jsonUtils';
@@ -15,6 +15,7 @@ export interface ScriptRunResult {
   ok: boolean;
   vars: Record<string, string>;
   requestPatch?: ScriptRequestPatch;
+  output?: string;
   error?: string;
   stderr?: string;
   durationMs: number;
@@ -64,6 +65,41 @@ export function buildPreScriptPayload(
   });
 }
 
+function buildResponseContext(response: HttpResponse): Record<string, unknown> {
+  const trimmed = response.body.trim();
+  const ctx: Record<string, unknown> = {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+    body: response.body,
+    durationMs: response.durationMs,
+  };
+  if (trimmed.length > 0 && (trimmed.startsWith('{') || trimmed.startsWith('['))) {
+    const { value, valid } = parseJsonc(response.body);
+    if (valid) {
+      ctx.bodyJson = value;
+    } else {
+      ctx.bodyParseError = 'Invalid JSON in response body';
+    }
+  }
+  return ctx;
+}
+
+export function buildAfterScriptPayload(
+  request: HttpRequest,
+  response: HttpResponse,
+  env: Record<string, string>,
+  vars: Record<string, string>,
+): string {
+  return JSON.stringify({
+    phase: 'after',
+    request: buildRequestContext(request),
+    response: buildResponseContext(response),
+    env,
+    vars,
+  });
+}
+
 function keyValuesToMap(rows: KeyValue[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const row of rows) {
@@ -105,6 +141,7 @@ export function applyRequestPatch(req: HttpRequest, patch: ScriptRequestPatch): 
     urlEncodedFields: req.urlEncodedFields,
     binaryFile: req.binaryFile,
     preScriptId: req.preScriptId,
+    afterScriptId: req.afterScriptId,
   };
 
   if (patch.bodyType && ['none', 'form-data', 'x-www-form-urlencoded', 'raw', 'binary'].includes(patch.bodyType)) {
@@ -118,6 +155,7 @@ export function parseScriptRunResult(raw: {
   ok?: boolean | string | number;
   vars?: Record<string, unknown>;
   request?: Record<string, unknown> | null;
+  output?: string | null;
   error?: string | null;
   stderr?: string | null;
   duration_ms: number;
@@ -156,6 +194,7 @@ export function parseScriptRunResult(raw: {
     ok,
     vars,
     requestPatch,
+    output: raw.output ?? undefined,
     error: raw.error ?? undefined,
     stderr: raw.stderr ?? undefined,
     durationMs: raw.duration_ms,

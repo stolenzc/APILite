@@ -15,8 +15,10 @@ import ParamsTab from './components/ParamsTab';
 import HeadersTab from './components/HeadersTab';
 import EnvironmentModal from './components/EnvironmentModal';
 import ScriptManagerModal from './components/ScriptManagerModal';
+import AfterScriptManagerModal from './components/AfterScriptManagerModal';
 import BodyEditor from './components/BodyEditor';
 import ScriptTab from './components/ScriptTab';
+import AfterScriptTab from './components/AfterScriptTab';
 import ResponsePanel from './components/ResponsePanel';
 import HistoryPanel from './components/HistoryPanel';
 import SettingsPanel from './components/SettingsPanel';
@@ -50,8 +52,11 @@ export default function App() {
   const hasRequestTab = useStore(
     (s) => s.activeTabId != null && s.tabs.some((t) => t.id === s.activeTabId),
   );
-  const preScriptId = useStore(
-    (s) => s.tabs.find((t) => t.id === s.activeTabId)?.request.preScriptId ?? null,
+  const preScriptBound = useStore(
+    (s) => !!s.tabs.find((t) => t.id === s.activeTabId)?.request.preScriptId,
+  );
+  const afterScriptBound = useStore(
+    (s) => !!s.tabs.find((t) => t.id === s.activeTabId)?.request.afterScriptId,
   );
   const {
     theme,
@@ -321,10 +326,18 @@ export default function App() {
                     <span className={`tab ${activeTab === 'body' ? 'active' : ''}`} onClick={() => setActiveTab('body')}>{t('tab.body')}</span>
                     {isTauri() && (
                       <span
-                        className={`tab${activeTab === 'script' ? ' active' : ''}${preScriptId ? ' tab--script-bound' : ''}`}
+                        className={`tab${activeTab === 'script' ? ' active' : ''}${preScriptBound ? ' tab--script-bound' : ''}`}
                         onClick={() => setActiveTab('script')}
                       >
                         {t('tab.script')}
+                      </span>
+                    )}
+                    {isTauri() && (
+                      <span
+                        className={`tab${activeTab === 'afterScript' ? ' active' : ''}${afterScriptBound ? ' tab--script-bound' : ''}`}
+                        onClick={() => setActiveTab('afterScript')}
+                      >
+                        {t('tab.afterScript')}
                       </span>
                     )}
                   </div>
@@ -333,6 +346,7 @@ export default function App() {
                     {activeTab === 'headers' && <HeadersTab />}
                     {activeTab === 'body' && <BodyEditor />}
                     {isTauri() && activeTab === 'script' && <ScriptTab />}
+                    {isTauri() && activeTab === 'afterScript' && <AfterScriptTab />}
                   </div>
                 </div>
                 {!responseCollapsed && <ResizableSplitter />}
@@ -364,6 +378,7 @@ export default function App() {
       <SettingsPanel />
       <EnvironmentModal />
       <ScriptManagerModal />
+      <AfterScriptManagerModal />
       {saveModalOpen && (
         <SaveRequestModal
           onClose={() => setSaveModalOpen(false)}

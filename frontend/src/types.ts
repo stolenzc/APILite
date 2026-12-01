@@ -49,6 +49,8 @@ export interface HttpRequest {
   binaryFile: BinaryBodyFile | null;
   /** Pre-request script id from scripts.json (shared across requests). */
   preScriptId: string | null;
+  /** After-response script id from scripts/after_scripts/scripts.json (shared across requests). */
+  afterScriptId: string | null;
 }
 
 export interface ScriptEntry {

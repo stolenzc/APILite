@@ -27,7 +27,7 @@ export interface SessionSnapshot {
   version: 1;
   tabs: PersistedTab[];
   activeTabId: string | null;
-  activeTab: 'params' | 'headers' | 'body' | 'script';
+  activeTab: 'params' | 'headers' | 'body' | 'script' | 'afterScript';
   responseTab: 'body' | 'headers' | 'raw';
 }
 
@@ -108,6 +108,9 @@ function restoreTab(persisted: PersistedTab): RequestTab {
     savedRequest: normalizedSaved,
     requestNodeId,
     scriptVars: {},
+    afterScriptOutput: '',
+    afterScriptOk: null,
+    afterScriptRunning: false,
   };
 }
 

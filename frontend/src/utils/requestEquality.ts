@@ -49,7 +49,8 @@ function scalarFieldsEqual(a: HttpRequest, b: HttpRequest): boolean {
     a.bodyType === b.bodyType &&
     a.rawContentType === b.rawContentType &&
     a.body === b.body &&
-    (a.preScriptId ?? null) === (b.preScriptId ?? null)
+    (a.preScriptId ?? null) === (b.preScriptId ?? null) &&
+    (a.afterScriptId ?? null) === (b.afterScriptId ?? null)
   );
 }
 
@@ -80,6 +81,7 @@ export function canonicalizeRequest(req: HttpRequest): string {
     urlEncodedFields: canonicalizeKeyValues(req.urlEncodedFields),
     binaryFile: canonicalizeBinaryFile(req.binaryFile),
     preScriptId: req.preScriptId ?? null,
+    afterScriptId: req.afterScriptId ?? null,
   });
 }
 

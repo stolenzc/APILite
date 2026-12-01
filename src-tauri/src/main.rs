@@ -8,6 +8,7 @@ mod curl_export;
 mod curl_parser;
 mod http_client;
 mod proxy_config;
+mod after_scripts;
 mod script_daemon;
 mod script_runner;
 mod scripts;
@@ -302,6 +303,74 @@ async fn scripts_run_pre(
 }
 
 #[tauri::command]
+fn after_scripts_list(data_dir: String) -> Result<after_scripts::ScriptsManifest, String> {
+    after_scripts::list_scripts(&data_dir)
+}
+
+#[tauri::command]
+fn after_scripts_dir_path(data_dir: String) -> String {
+    after_scripts::scripts_dir_display(&data_dir)
+}
+
+#[tauri::command]
+fn after_scripts_create(
+    data_dir: String,
+    id: String,
+    name: String,
+    description: String,
+) -> Result<after_scripts::ScriptEntry, String> {
+    after_scripts::create_script(&data_dir, id, name, description)
+}
+
+#[tauri::command]
+fn after_scripts_update(
+    data_dir: String,
+    id: String,
+    name: Option<String>,
+    description: Option<String>,
+    file: Option<String>,
+    source: Option<String>,
+) -> Result<after_scripts::ScriptEntry, String> {
+    after_scripts::update_script(&data_dir, &id, name, description, file, source)
+}
+
+#[tauri::command]
+fn after_scripts_delete(data_dir: String, id: String) -> Result<(), String> {
+    after_scripts::delete_script(&data_dir, &id)
+}
+
+#[tauri::command]
+fn after_scripts_read_source(data_dir: String, id: String) -> Result<String, String> {
+    after_scripts::read_script_source(&data_dir, &id)
+}
+
+#[tauri::command]
+async fn scripts_run_after(
+    data_dir: String,
+    script_id: String,
+    payload_json: String,
+    use_daemon: bool,
+) -> Result<script_runner::RunScriptResult, String> {
+    let entry = after_scripts::entry_by_id(&data_dir, &script_id)?;
+    let after_root = after_scripts::after_scripts_dir(&data_dir);
+    let script_path = script_runner::resolve_script_path(&after_root, &entry.file)?;
+    let mut payload: serde_json::Value =
+        serde_json::from_str(&payload_json).map_err(|e| format!("Invalid payload JSON: {e}"))?;
+    if let serde_json::Value::Object(ref mut map) = payload {
+        map.insert(
+            "scriptPath".to_string(),
+            serde_json::Value::String(script_path.to_string_lossy().to_string()),
+        );
+        map.insert(
+            "phase".to_string(),
+            serde_json::Value::String("after".to_string()),
+        );
+    }
+    let merged = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
+    script_runner::run_script_with_resolved_payload(&data_dir, &merged, None, use_daemon).await
+}
+
+#[tauri::command]
 async fn scripts_stop_daemon(data_dir: String) {
     script_daemon::stop_daemon(&data_dir).await;
 }
@@ -348,6 +417,13 @@ fn main() {
             scripts_delete,
             scripts_read_source,
             scripts_run_pre,
+            after_scripts_list,
+            after_scripts_dir_path,
+            after_scripts_create,
+            after_scripts_update,
+            after_scripts_delete,
+            after_scripts_read_source,
+            scripts_run_after,
             scripts_stop_daemon,
         ])
         .run(tauri::generate_context!())

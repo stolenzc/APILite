@@ -12,6 +12,7 @@ import {
 } from './historyStorage';
 import { joinPath, FOLDERS_SUBDIR } from './storagePaths';
 import { useScriptStore } from '../store/useScriptStore';
+import { useAfterScriptStore } from '../store/useAfterScriptStore';
 import { hydrateSessionFromStorage } from './sessionStorage';
 
 /** Resolve data root, ensure layout, load folders and environments from disk. */
@@ -30,6 +31,7 @@ export async function bootstrapLocalStorage(): Promise<void> {
     await useFolderStore.getState().initFolders(foldersDir);
     await hydrateEnvironmentsFromDisk();
     await useScriptStore.getState().hydrate();
+    await useAfterScriptStore.getState().hydrate();
 
     const fromDisk = await hydrateHistoryFromDisk();
     if (fromDisk != null) {

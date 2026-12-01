@@ -58,12 +58,16 @@ export interface RequestTab {
   requestNodeId: string | null; // id of the saved request node in the folder tree, for Cmd+S auto-save
   /** Variables written by pre-request scripts (available as {{name}} in this tab). */
   scriptVars: Record<string, string>;
+  /** After-script stdout / error text for the cURL panel (session memory only). */
+  afterScriptOutput: string;
+  afterScriptOk: boolean | null;
+  afterScriptRunning: boolean;
 }
 
 interface AppState {
   tabs: RequestTab[];
   activeTabId: string | null;
-  activeTab: 'params' | 'headers' | 'body' | 'script';
+  activeTab: 'params' | 'headers' | 'body' | 'script' | 'afterScript';
   responseTab: 'body' | 'headers' | 'raw';
   history: HistoryEntry[];
   historyHasMore: boolean;
@@ -105,9 +109,16 @@ interface AppState {
   removeUrlEncodedField: (index: number) => void;
   setBinaryFile: (file: BinaryBodyFile | null) => void;
   setPreScriptId: (scriptId: string | null) => void;
+  setAfterScriptId: (scriptId: string | null) => void;
   mergeScriptVars: (vars: Record<string, string>) => void;
   /** Clear script output vars for the active tab (done before each send). */
   clearScriptVars: () => void;
+  setAfterScriptRunning: (tabId: string, running: boolean) => void;
+  setAfterScriptResult: (
+    tabId: string,
+    result: { output: string; ok: boolean | null },
+  ) => void;
+  clearAfterScriptOutput: (tabId: string) => void;
   applyParsedCurl: (parsed: {
     method: string;
     url: string;
@@ -150,6 +161,9 @@ function newEmptyTab(): RequestTab {
     savedRequest: cloneHttpRequest(defaultRequest),
     requestNodeId: null,
     scriptVars: {},
+    afterScriptOutput: '',
+    afterScriptOk: null,
+    afterScriptRunning: false,
   };
 }
 
@@ -305,6 +319,9 @@ export const useStore = create<AppState>((set, get) => ({
       savedRequest: cloneHttpRequest(normalized),
       requestNodeId,
       scriptVars: {},
+      afterScriptOutput: '',
+      afterScriptOk: null,
+      afterScriptRunning: false,
     };
     return { tabs: [...state.tabs, tab], activeTabId: tab.id, activeTab: editorTab };
   }),
@@ -542,6 +559,46 @@ export const useStore = create<AppState>((set, get) => ({
     });
     return withRequestUpdate(state, normalized);
   }),
+
+  setAfterScriptId: (scriptId) => set(state => {
+    const req = activeRequest(state);
+    if (!req) return state;
+    const normalized = normalizeHttpRequest({
+      ...req,
+      afterScriptId: scriptId?.trim() ? scriptId.trim() : null,
+    });
+    return withRequestUpdate(state, normalized);
+  }),
+
+  setAfterScriptRunning: (tabId, running) => set(state => ({
+    tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, afterScriptRunning: running } : t)),
+  })),
+
+  setAfterScriptResult: (tabId, result) => set(state => ({
+    tabs: state.tabs.map((t) =>
+      t.id === tabId
+        ? {
+            ...t,
+            afterScriptOutput: result.output,
+            afterScriptOk: result.ok,
+            afterScriptRunning: false,
+          }
+        : t,
+    ),
+  })),
+
+  clearAfterScriptOutput: (tabId) => set(state => ({
+    tabs: state.tabs.map((t) =>
+      t.id === tabId
+        ? {
+            ...t,
+            afterScriptOutput: '',
+            afterScriptOk: null,
+            afterScriptRunning: false,
+          }
+        : t,
+    ),
+  })),
 
   mergeScriptVars: (vars) => set(state => {
     if (!state.activeTabId || Object.keys(vars).length === 0) return state;

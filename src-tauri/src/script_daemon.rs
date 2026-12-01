@@ -16,8 +16,10 @@ const DAEMON_FILENAME: &str = ".apilite_daemon.py";
 
 const DAEMON_SOURCE: &str = r#"import json
 import sys
+import io
 import importlib.util
 from pathlib import Path
+from contextlib import redirect_stdout
 
 def _load_module(script_path: str):
     """Load script from disk every time (no module cache) so edits take effect immediately."""
@@ -46,10 +48,29 @@ def main() -> None:
             if not hasattr(mod, "run"):
                 print(json.dumps({"ok": False, "error": "Script must define run(ctx) -> dict"}), flush=True)
                 continue
-            result = mod.run(payload)
-            if not isinstance(result, dict):
-                print(json.dumps({"ok": False, "error": "run(ctx) must return a dict"}), flush=True)
+            buf = io.StringIO()
+            try:
+                with redirect_stdout(buf):
+                    result = mod.run(payload)
+            except Exception as exc:
+                printed = buf.getvalue().rstrip("\n")
+                out = {"ok": False, "error": str(exc)}
+                if printed:
+                    out["output"] = printed
+                print(json.dumps(out), flush=True)
                 continue
+            if not isinstance(result, dict):
+                printed = buf.getvalue().rstrip("\n")
+                out = {"ok": False, "error": "run(ctx) must return a dict"}
+                if printed:
+                    out["output"] = printed
+                print(json.dumps(out), flush=True)
+                continue
+            printed = buf.getvalue().rstrip("\n")
+            existing = result.get("output")
+            if existing is None or existing == "":
+                if printed:
+                    result["output"] = printed
             print(json.dumps(result), flush=True)
         except Exception as exc:
             print(json.dumps({"ok": False, "error": str(exc)}), flush=True)
@@ -172,6 +193,15 @@ fn parse_script_stdout(stdout: &str, stderr: &str, duration_ms: u64) -> Result<R
             .cloned()
             .unwrap_or_default(),
         request: parsed.get("request").cloned(),
+        output: parsed.get("output").and_then(|v| {
+            if let Some(s) = v.as_str() {
+                Some(s.to_string())
+            } else if v.is_null() {
+                None
+            } else {
+                Some(v.to_string())
+            }
+        }),
         error: parsed
             .get("error")
             .and_then(|v| v.as_str())

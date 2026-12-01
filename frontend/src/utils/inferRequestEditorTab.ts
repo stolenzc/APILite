@@ -1,7 +1,7 @@
 import type { HttpRequest } from '../types';
 import { isFormFieldRowEmpty, isKeyValueRowEmpty } from './kvRows';
 
-export type RequestEditorTab = 'params' | 'headers' | 'body' | 'script';
+export type RequestEditorTab = 'params' | 'headers' | 'body' | 'script' | 'afterScript';
 
 function hasEnabledKv(rows: { key: string; value: string; enabled: boolean }[] | undefined): boolean {
   return (rows ?? []).some((r) => r.enabled && !isKeyValueRowEmpty(r));

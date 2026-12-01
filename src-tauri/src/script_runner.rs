@@ -9,8 +9,10 @@ const DEFAULT_TIMEOUT_SECS: u64 = 30;
 
 const RUNNER_SOURCE: &str = r#"import json
 import sys
+import io
 import importlib.util
 from pathlib import Path
+from contextlib import redirect_stdout
 
 def main() -> None:
     payload = json.load(sys.stdin)
@@ -24,14 +26,29 @@ def main() -> None:
     if not hasattr(mod, "run"):
         print(json.dumps({"ok": False, "error": "Script must define run(ctx) -> dict"}))
         return
+    buf = io.StringIO()
     try:
-        result = mod.run(payload)
+        with redirect_stdout(buf):
+            result = mod.run(payload)
     except Exception as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
+        printed = buf.getvalue().rstrip("\n")
+        out = {"ok": False, "error": str(exc)}
+        if printed:
+            out["output"] = printed
+        print(json.dumps(out))
         return
     if not isinstance(result, dict):
-        print(json.dumps({"ok": False, "error": "run(ctx) must return a dict"}))
+        printed = buf.getvalue().rstrip("\n")
+        out = {"ok": False, "error": "run(ctx) must return a dict"}
+        if printed:
+            out["output"] = printed
+        print(json.dumps(out))
         return
+    printed = buf.getvalue().rstrip("\n")
+    existing = result.get("output")
+    if existing is None or existing == "":
+        if printed:
+            result["output"] = printed
     print(json.dumps(result))
 
 if __name__ == "__main__":
@@ -45,6 +62,8 @@ pub struct RunScriptResult {
     pub vars: serde_json::Map<String, serde_json::Value>,
     #[serde(default)]
     pub request: Option<serde_json::Value>,
+    #[serde(default)]
+    pub output: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
     #[serde(default)]
@@ -107,7 +126,17 @@ pub async fn run_script(
 ) -> Result<RunScriptResult, String> {
     let scripts_root = scripts_dir(data_dir);
     let _script_path = resolve_script_path(&scripts_root, script_rel_path)?;
+    run_script_with_resolved_payload(data_dir, payload_json, timeout_secs, use_daemon).await
+}
 
+/// Like `run_script`, but skips scripts-dir path checks (payload already has absolute `scriptPath`).
+/// Used for After scripts living under `scripts/after_scripts/`.
+pub async fn run_script_with_resolved_payload(
+    data_dir: &str,
+    payload_json: &str,
+    timeout_secs: Option<u64>,
+    use_daemon: bool,
+) -> Result<RunScriptResult, String> {
     if use_daemon {
         match crate::script_daemon::run_script_via_daemon(data_dir, payload_json, timeout_secs).await
         {
@@ -163,6 +192,7 @@ async fn run_script_oneshot(
             ok: false,
             vars: serde_json::Map::new(),
             request: None,
+            output: None,
             error: Some(if stderr.is_empty() {
                 format!("Script exited with code {:?}", output.status.code())
             } else {
@@ -190,6 +220,17 @@ async fn run_script_oneshot(
             .cloned()
             .unwrap_or_default(),
         request: parsed.get("request").cloned(),
+        output: parsed
+            .get("output")
+            .and_then(|v| {
+                if let Some(s) = v.as_str() {
+                    Some(s.to_string())
+                } else if v.is_null() {
+                    None
+                } else {
+                    Some(v.to_string())
+                }
+            }),
         error: parsed
             .get("error")
             .and_then(|v| v.as_str())

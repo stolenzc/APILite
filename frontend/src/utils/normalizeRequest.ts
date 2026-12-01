@@ -23,6 +23,11 @@ export function resolvePreScriptId(req: RequestWithLegacyScript): string | null 
   return legacy && String(legacy).trim() ? String(legacy).trim() : null;
 }
 
+export function resolveAfterScriptId(req: Partial<HttpRequest>): string | null {
+  const id = req.afterScriptId;
+  return id && String(id).trim() ? String(id).trim() : null;
+}
+
 /** Fill defaults for requests loaded from older saved-request JSON. */
 export function normalizeHttpRequest(req: Partial<HttpRequest> & Pick<HttpRequest, 'method' | 'url'>): HttpRequest {
   return {
@@ -49,6 +54,7 @@ export function normalizeHttpRequest(req: Partial<HttpRequest> & Pick<HttpReques
     ),
     binaryFile: req.binaryFile ? { ...req.binaryFile } : null,
     preScriptId: resolvePreScriptId(req as RequestWithLegacyScript),
+    afterScriptId: resolveAfterScriptId(req),
   };
 }
 

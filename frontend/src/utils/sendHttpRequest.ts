@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { HttpResponse } from '../types';
+import type { HttpRequest, HttpResponse } from '../types';
 import { useStore } from '../store/useStore';
 import { resolveOutboundRequest, kvToMap } from './outboundRequest';
 import { formatRawHttpResponse } from './httpUtils';
@@ -10,6 +10,63 @@ import {
   prepareOutboundRequest,
 } from './outboundPrepare';
 import { useSettingsStore } from '../store/useSettings';
+import { resolveAfterScriptId } from './normalizeRequest';
+import { getMergedInterpolationVars } from './interpolationVars';
+import { runAfterScript } from './runAfterScript';
+
+async function runAfterScriptIsolated(
+  tabId: string | null,
+  request: HttpRequest,
+  response: HttpResponse,
+  vars: Record<string, string>,
+): Promise<void> {
+  if (!tabId) return;
+  const afterScriptId = resolveAfterScriptId(request);
+  const {
+    setAfterScriptRunning,
+    setAfterScriptResult,
+    clearAfterScriptOutput,
+  } = useStore.getState();
+
+  if (!afterScriptId) {
+    clearAfterScriptOutput(tabId);
+    return;
+  }
+
+  setAfterScriptRunning(tabId, true);
+  try {
+    const env = getMergedInterpolationVars();
+    const scriptVars = useStore.getState().tabs.find((t) => t.id === tabId)?.scriptVars ?? {};
+    const result = await runAfterScript(afterScriptId, request, response, env, {
+      ...vars,
+      ...scriptVars,
+    });
+    if (!result) {
+      setAfterScriptResult(tabId, {
+        ok: false,
+        output: 'After script unavailable (desktop app and data directory required)',
+      });
+      return;
+    }
+    if (!result.ok) {
+      const parts = [result.error, result.stderr, result.output].filter(Boolean);
+      setAfterScriptResult(tabId, {
+        ok: false,
+        output: parts.join('\n') || 'After script failed',
+      });
+      return;
+    }
+    setAfterScriptResult(tabId, {
+      ok: true,
+      output: result.output ?? '',
+    });
+  } catch (err) {
+    setAfterScriptResult(tabId, {
+      ok: false,
+      output: String(err),
+    });
+  }
+}
 
 function showToast(message: string) {
   window.dispatchEvent(new CustomEvent('app:toast', { detail: message }));
@@ -183,19 +240,27 @@ export async function sendHttpRequest(): Promise<void> {
         requestRaw: metaOk.request_raw,
         responseRaw: response.raw ?? rawOk.raw,
       });
+      // After script must never affect response UI — fire after response is already shown.
+      if (seq !== cancelledSeq) {
+        void runAfterScriptIsolated(activeTabId, reqToSend, response, vars);
+      }
     } catch (err) {
       if (seq === cancelledSeq) return;
-      const errorResponse = {
+      const errorResponse: HttpResponse = {
         status: 0,
         statusText: 'Error',
         headers: {} as Record<string, string>,
         body: String(err),
         durationMs: 0,
       };
-      setResponse({
+      const withRaw = {
         ...errorResponse,
         raw: formatRawHttpResponse(errorResponse),
-      });
+      };
+      setResponse(withRaw);
+      if (seq !== cancelledSeq) {
+        void runAfterScriptIsolated(activeTabId, reqToSend, withRaw, vars);
+      }
     } finally {
       if (seq !== cancelledSeq) setLoading(false);
     }
