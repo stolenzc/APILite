@@ -63,6 +63,12 @@ pub struct SendResponse {
     /// Full inbound HTTP response (status line + headers + body).
     pub raw: String,
     pub duration_ms: u64,
+    #[serde(rename = "bodyIsBinary")]
+    pub body_is_binary: bool,
+    #[serde(rename = "bodyBase64", skip_serializing_if = "Option::is_none")]
+    pub body_base64: Option<String>,
+    #[serde(rename = "fileName", skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
 }
 
 fn version_string(version: reqwest::Version) -> &'static str {
@@ -173,8 +179,234 @@ fn decode_http_body(bytes: &[u8], headers: &HashMap<String, String>) -> Result<S
             "Unsupported response charset \"{charset}\" (from Content-Type)"
         )
     })?;
-    let (decoded, _, _) = encoding.decode(bytes);
+    let (decoded, _, had_errors) = encoding.decode(bytes);
+    if had_errors {
+        return Err(format!(
+            "Response body is not valid {charset} (binary or mixed encoding)"
+        ));
+    }
     Ok(decoded.into_owned())
+}
+
+fn mime_from_content_type(content_type: &str) -> &str {
+    content_type
+        .split(';')
+        .next()
+        .unwrap_or(content_type)
+        .trim()
+}
+
+fn is_sse_content_type(headers: &HashMap<String, String>) -> bool {
+    header_lookup(headers, "content-type")
+        .map(|ct| mime_from_content_type(ct).eq_ignore_ascii_case("text/event-stream"))
+        .unwrap_or(false)
+}
+
+fn looks_like_text_mime(mime: &str) -> bool {
+    let m = mime.to_ascii_lowercase();
+    m.starts_with("text/")
+        || m == "application/json"
+        || m.ends_with("+json")
+        || m == "application/xml"
+        || m.ends_with("+xml")
+        || m == "application/javascript"
+        || m == "application/ecmascript"
+        || m == "application/xhtml+xml"
+        || m == "application/x-www-form-urlencoded"
+        || m == "application/graphql"
+        || m == "application/ld+json"
+        || m == "application/problem+json"
+}
+
+fn looks_like_binary_mime(mime: &str) -> bool {
+    let m = mime.to_ascii_lowercase();
+    if looks_like_text_mime(&m) {
+        return false;
+    }
+    m == "application/octet-stream"
+        || m.starts_with("image/")
+        || m.starts_with("audio/")
+        || m.starts_with("video/")
+        || m.starts_with("font/")
+        || m.contains("zip")
+        || m.contains("pdf")
+        || m.contains("msword")
+        || m.contains("excel")
+        || m.contains("powerpoint")
+        || m.contains("officedocument")
+        || m.contains("spreadsheet")
+        || m.contains("opendocument")
+        || m == "application/gzip"
+        || m == "application/x-gzip"
+        || m == "application/x-tar"
+        || m == "application/x-7z-compressed"
+        || m.contains("protobuf")
+        || m.contains("msgpack")
+}
+
+fn content_disposition_is_attachment(headers: &HashMap<String, String>) -> bool {
+    header_lookup(headers, "content-disposition")
+        .map(|v| v.to_ascii_lowercase().contains("attachment"))
+        .unwrap_or(false)
+}
+
+fn binary_hint_from_headers(headers: &HashMap<String, String>) -> bool {
+    if is_sse_content_type(headers) {
+        return false;
+    }
+    if let Some(ct) = header_lookup(headers, "content-type") {
+        let mime = mime_from_content_type(ct);
+        if looks_like_binary_mime(mime) {
+            return true;
+        }
+        if looks_like_text_mime(mime) {
+            return false;
+        }
+    }
+    // Attachment without a clear text Content-Type (common for file downloads).
+    content_disposition_is_attachment(headers)
+}
+
+fn percent_decode_bytes(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let h = |c: u8| -> Option<u8> {
+                match c {
+                    b'0'..=b'9' => Some(c - b'0'),
+                    b'a'..=b'f' => Some(c - b'a' + 10),
+                    b'A'..=b'F' => Some(c - b'A' + 10),
+                    _ => None,
+                }
+            };
+            if let (Some(a), Some(b)) = (h(bytes[i + 1]), h(bytes[i + 2])) {
+                out.push((a << 4) | b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn filename_from_content_disposition(value: &str) -> Option<String> {
+    // filename*=UTF-8''encoded-name
+    for part in value.split(';').skip(1) {
+        let part = part.trim();
+        if let Some(rest) = part
+            .strip_prefix("filename*")
+            .or_else(|| part.strip_prefix("FILENAME*"))
+        {
+            let rest = rest.trim().trim_start_matches('=').trim();
+            if let Some((_, encoded)) = rest.split_once("''") {
+                let name = percent_decode_bytes(encoded.trim().trim_matches('"'));
+                if !name.is_empty() {
+                    return Some(name);
+                }
+            }
+        }
+    }
+    for part in value.split(';').skip(1) {
+        let part = part.trim();
+        let lower = part.to_ascii_lowercase();
+        if lower.starts_with("filename=") {
+            let raw = part.split_once('=').map(|(_, v)| v.trim()).unwrap_or("");
+            let name = raw.trim_matches('"').trim();
+            if !name.is_empty() {
+                return Some(name.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn default_filename_for_mime(mime: &str) -> &'static str {
+    let m = mime.to_ascii_lowercase();
+    if m.contains("spreadsheetml") || m.contains("excel") {
+        "download.xlsx"
+    } else if m.contains("wordprocessingml") || m.contains("msword") {
+        "download.docx"
+    } else if m.contains("presentationml") || m.contains("powerpoint") {
+        "download.pptx"
+    } else if m.contains("pdf") {
+        "download.pdf"
+    } else if m.contains("zip") {
+        "download.zip"
+    } else if m.starts_with("image/png") {
+        "download.png"
+    } else if m.starts_with("image/jpeg") {
+        "download.jpg"
+    } else if m.starts_with("image/gif") {
+        "download.gif"
+    } else if m.starts_with("image/webp") {
+        "download.webp"
+    } else {
+        "download.bin"
+    }
+}
+
+fn resolve_download_filename(headers: &HashMap<String, String>) -> String {
+    if let Some(cd) = header_lookup(headers, "content-disposition") {
+        if let Some(name) = filename_from_content_disposition(cd) {
+            return name;
+        }
+    }
+    if let Some(ct) = header_lookup(headers, "content-type") {
+        return default_filename_for_mime(mime_from_content_type(ct)).to_string();
+    }
+    "download.bin".to_string()
+}
+
+struct DecodedBody {
+    text: String,
+    is_binary: bool,
+    body_base64: Option<String>,
+    file_name: Option<String>,
+}
+
+fn decode_or_binary(bytes: &[u8], headers: &HashMap<String, String>) -> DecodedBody {
+    let force_binary = binary_hint_from_headers(headers);
+    if force_binary {
+        let file_name = resolve_download_filename(headers);
+        let placeholder = format!(
+            "[binary body: {} bytes; {}]",
+            bytes.len(),
+            file_name
+        );
+        return DecodedBody {
+            text: placeholder,
+            is_binary: true,
+            body_base64: Some(STANDARD.encode(bytes)),
+            file_name: Some(file_name),
+        };
+    }
+
+    match decode_http_body(bytes, headers) {
+        Ok(text) => DecodedBody {
+            text,
+            is_binary: false,
+            body_base64: None,
+            file_name: None,
+        },
+        Err(_) => {
+            let file_name = resolve_download_filename(headers);
+            let placeholder = format!(
+                "[binary body: {} bytes; {}]",
+                bytes.len(),
+                file_name
+            );
+            DecodedBody {
+                text: placeholder,
+                is_binary: true,
+                body_base64: Some(STANDARD.encode(bytes)),
+                file_name: Some(file_name),
+            }
+        }
+    }
 }
 
 fn load_file_part(field: &FormFieldPart) -> Result<(Vec<u8>, String), String> {
@@ -450,17 +682,26 @@ pub async fn send(req: SendRequest) -> Result<SendResponse, String> {
     }
 
     let body_bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-    let body = decode_http_body(&body_bytes, &resp_headers)?;
-    let raw = format_raw_http(http_version, status, &status_text, &resp_headers, &body);
+    let decoded = decode_or_binary(&body_bytes, &resp_headers);
+    let raw = format_raw_http(
+        http_version,
+        status,
+        &status_text,
+        &resp_headers,
+        &decoded.text,
+    );
 
     Ok(SendResponse {
         status,
         status_text,
         headers: resp_headers,
-        body,
+        body: decoded.text,
         request_raw,
         raw,
         duration_ms: duration,
+        body_is_binary: decoded.is_binary,
+        body_base64: decoded.body_base64,
+        file_name: decoded.file_name,
     })
 }
 
@@ -485,6 +726,15 @@ pub struct StreamDone {
     pub stream_id: String,
     pub raw: String,
     pub duration_ms: u64,
+    /// Final text body when not reconstructed solely from chunks (also used for binary placeholder).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    #[serde(rename = "bodyIsBinary")]
+    pub body_is_binary: bool,
+    #[serde(rename = "bodyBase64", skip_serializing_if = "Option::is_none")]
+    pub body_base64: Option<String>,
+    #[serde(rename = "fileName", skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
 }
 
 pub async fn send_stream(
@@ -586,6 +836,10 @@ pub async fn send_stream(
                         stream_id,
                         raw,
                         duration_ms: duration,
+                        body: Some(err_text),
+                        body_is_binary: false,
+                        body_base64: None,
+                        file_name: None,
                     },
                 )
                 .map_err(|e| e.to_string())?;
@@ -618,6 +872,7 @@ pub async fn send_stream(
         )
         .map_err(|e| e.to_string())?;
 
+    let stream_as_text = is_sse_content_type(&resp_headers) || !binary_hint_from_headers(&resp_headers);
     let mut full_bytes: Vec<u8> = Vec::new();
     let mut stream = resp.bytes_stream();
     while let Some(item) = stream.next().await {
@@ -626,22 +881,30 @@ pub async fn send_stream(
             continue;
         }
         full_bytes.extend_from_slice(&bytes);
-        // SSE is effectively UTF-8; for other encodings this is best-effort during streaming.
-        let chunk = String::from_utf8_lossy(&bytes).to_string();
-        window
-            .emit(
-                "http-stream-chunk",
-                StreamChunk {
-                    stream_id: stream_id.clone(),
-                    chunk,
-                },
-            )
-            .map_err(|e| e.to_string())?;
+        if stream_as_text {
+            // SSE / text: best-effort UTF-8 during streaming; final decode may still reclassify binary.
+            let chunk = String::from_utf8_lossy(&bytes).to_string();
+            window
+                .emit(
+                    "http-stream-chunk",
+                    StreamChunk {
+                        stream_id: stream_id.clone(),
+                        chunk,
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+        }
     }
 
     let duration = start.elapsed().as_millis() as u64;
-    let body = decode_http_body(&full_bytes, &resp_headers)?;
-    let raw = format_raw_http(http_version, status, &status_text, &resp_headers, &body);
+    let decoded = decode_or_binary(&full_bytes, &resp_headers);
+    let raw = format_raw_http(
+        http_version,
+        status,
+        &status_text,
+        &resp_headers,
+        &decoded.text,
+    );
 
     window
         .emit(
@@ -650,6 +913,10 @@ pub async fn send_stream(
                 stream_id,
                 raw,
                 duration_ms: duration,
+                body: Some(decoded.text),
+                body_is_binary: decoded.is_binary,
+                body_base64: decoded.body_base64,
+                file_name: decoded.file_name,
             },
         )
         .map_err(|e| e.to_string())?;

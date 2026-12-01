@@ -18,6 +18,22 @@ export function formatBytes(bytes: number): string {
     : `${value.toFixed(2)} ${BYTE_UNITS[unitIndex]}`;
 }
 
+/** Decode base64 without relying on browser atob edge cases for large payloads. */
+export function base64ToUint8Array(base64: string): Uint8Array {
+  const cleaned = base64.replace(/\s+/g, '');
+  const binary = atob(cleaned);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+export function estimateBase64ByteLength(base64: string): number {
+  const cleaned = base64.replace(/\s+/g, '');
+  if (!cleaned) return 0;
+  const padding = cleaned.endsWith('==') ? 2 : cleaned.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((cleaned.length * 3) / 4) - padding);
+}
+
 /** Compute response body size in bytes. Prefers Content-Length header, falls back to body byte length. */
 export function getResponseBodyBytes(response: HttpResponse): number {
   const contentLength = Object.entries(response.headers).find(
@@ -27,7 +43,14 @@ export function getResponseBodyBytes(response: HttpResponse): number {
     const parsed = Number(contentLength);
     if (Number.isFinite(parsed) && parsed >= 0) return parsed;
   }
+  if (response.bodyIsBinary && response.bodyBase64) {
+    return estimateBase64ByteLength(response.bodyBase64);
+  }
   return new TextEncoder().encode(response.body).length;
+}
+
+export function isBinaryHttpResponse(response: HttpResponse | null | undefined): boolean {
+  return !!(response?.bodyIsBinary && response.bodyBase64);
 }
 
 /** Reconstruct raw HTTP response text when not provided by the backend (e.g. history). */

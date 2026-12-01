@@ -133,7 +133,15 @@ export async function sendHttpRequest(): Promise<void> {
         headers: Record<string, string>;
         request_raw: string;
       };
-      type StreamDonePayload = { stream_id: string; raw: string; duration_ms: number };
+      type StreamDonePayload = {
+        stream_id: string;
+        raw: string;
+        duration_ms: number;
+        body?: string | null;
+        bodyIsBinary?: boolean;
+        bodyBase64?: string | null;
+        fileName?: string | null;
+      };
 
       let meta: Omit<StreamMetaPayload, 'stream_id'> | null = null;
       let body = '';
@@ -185,7 +193,14 @@ export async function sendHttpRequest(): Promise<void> {
           const payload = evt.payload as StreamDonePayload;
           if (payload.stream_id !== streamId) return;
           if (seq === cancelledSeq) return;
-          rawDone = { raw: payload.raw, duration_ms: payload.duration_ms };
+          rawDone = {
+            raw: payload.raw,
+            duration_ms: payload.duration_ms,
+            body: payload.body,
+            bodyIsBinary: payload.bodyIsBinary,
+            bodyBase64: payload.bodyBase64,
+            fileName: payload.fileName,
+          };
           if (streamUrl) setStreamState({ kind: 'sse', url: streamUrl, state: 'closed' });
           resolve();
         }).then((fn) => {
@@ -222,15 +237,31 @@ export async function sendHttpRequest(): Promise<void> {
         headers: Record<string, string>;
         request_raw: string;
       };
-      const rawOk = rawDone as unknown as { raw: string; duration_ms: number };
+      const rawOk = rawDone as unknown as {
+        raw: string;
+        duration_ms: number;
+        body?: string | null;
+        bodyIsBinary?: boolean;
+        bodyBase64?: string | null;
+        fileName?: string | null;
+      };
 
+      const finalBody =
+        typeof rawOk.body === 'string' ? rawOk.body : body;
       const response: HttpResponse = {
         status: metaOk.status,
         statusText: metaOk.status_text,
         headers: metaOk.headers,
-        body,
+        body: finalBody,
         raw: rawOk.raw,
         durationMs: rawOk.duration_ms,
+        ...(rawOk.bodyIsBinary
+          ? {
+              bodyIsBinary: true,
+              bodyBase64: rawOk.bodyBase64 ?? undefined,
+              fileName: rawOk.fileName ?? undefined,
+            }
+          : {}),
       };
       setResponse(response);
       addHistory({

@@ -2,15 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { t } from '../i18n';
 import { isJson, formatJson } from '../utils/jsonUtils';
-import { getRawHttpResponse, getResponseCopyText, getResponseBodyBytes, formatBytes } from '../utils/httpUtils';
+import {
+  getRawHttpResponse,
+  getResponseCopyText,
+  getResponseBodyBytes,
+  formatBytes,
+  isBinaryHttpResponse,
+} from '../utils/httpUtils';
 import { isSseResponse } from '../utils/sseUtils';
 import { showToast } from '../utils/toast';
+import { saveHttpResponseBody } from '../utils/saveResponseBody';
 import CodeEditor from './CodeEditor';
 import StreamResponseView from './StreamResponseView';
 
 export default function ResponsePanel() {
   const [wordWrap, setWordWrap] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [saving, setSaving] = useState(false);
   const responseTab = useStore((s) => s.responseTab);
   const setResponseTab = useStore((s) => s.setResponseTab);
   const tab = useStore((s) => s.tabs.find((t) => t.id === s.activeTabId));
@@ -27,6 +35,10 @@ export default function ResponsePanel() {
 
   const handleCopy = useCallback(async () => {
     if (!response) return;
+    if (isBinaryHttpResponse(response) && responseTab === 'body') {
+      showToast(t('response.copyBinaryHint'));
+      return;
+    }
     const text = getResponseCopyText(response, responseTab);
     if (!text) {
       showToast(t('response.copyEmpty'));
@@ -40,14 +52,25 @@ export default function ResponsePanel() {
     }
   }, [response, responseTab]);
 
+  const handleSave = useCallback(async () => {
+    if (!response || saving) return;
+    setSaving(true);
+    try {
+      await saveHttpResponseBody(response);
+    } finally {
+      setSaving(false);
+    }
+  }, [response, saving]);
+
   const statusClass = response && (response.status >= 200 && response.status < 300 ? 'status-2xx'
     : response.status >= 300 && response.status < 400 ? 'status-3xx'
     : response.status >= 400 && response.status < 500 ? 'status-4xx'
     : 'status-5xx');
 
+  const binaryResponse = isBinaryHttpResponse(response);
   const sseResponse = response ? isSseResponse(response.headers, response.body) : false;
-  const jsonValid = response ? isJson(response.body) : false;
-  const formattedBody = response && responseTab === 'body'
+  const jsonValid = response && !binaryResponse ? isJson(response.body) : false;
+  const formattedBody = response && responseTab === 'body' && !binaryResponse
     ? (jsonValid ? formatJson(response.body).formatted : response.body)
     : '';
   const rawHttp = response ? getRawHttpResponse(response) : '';
@@ -79,21 +102,37 @@ export default function ResponsePanel() {
               {responseTab === 'body' && jsonValid && (
                 <span className="json-status valid" style={{ fontSize: 11 }}>JSON</span>
               )}
-              <button
-                type="button"
-                className={`btn btn-secondary response-wrap-btn${wordWrap ? ' response-wrap-btn--active' : ''}`}
-                title={wordWrap ? t('response.wordWrapOff') : t('response.wordWrapOn')}
-                aria-pressed={wordWrap}
-                onClick={() => setWordWrap((v) => !v)}
-              >
-                {t('response.wordWrap')}
-              </button>
+              {binaryResponse && (
+                <span className="json-status" style={{ fontSize: 11 }}>
+                  {t('response.binaryBadge')}
+                </span>
+              )}
+              {!binaryResponse && (
+                <button
+                  type="button"
+                  className={`btn btn-secondary response-wrap-btn${wordWrap ? ' response-wrap-btn--active' : ''}`}
+                  title={wordWrap ? t('response.wordWrapOff') : t('response.wordWrapOn')}
+                  aria-pressed={wordWrap}
+                  onClick={() => setWordWrap((v) => !v)}
+                >
+                  {t('response.wordWrap')}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary response-copy-btn"
                 onClick={() => void handleCopy()}
+                disabled={binaryResponse && responseTab === 'body'}
               >
                 {t('response.copy')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary response-copy-btn"
+                onClick={() => void handleSave()}
+                disabled={saving}
+              >
+                {saving ? t('response.saving') : t('response.save')}
               </button>
             </>
           ) : loading && requestStartedAtMs != null ? (
@@ -112,7 +151,24 @@ export default function ResponsePanel() {
           <div className="response-placeholder">{t('app.response.placeholder')}</div>
         ) : response ? (
           responseTab === 'body' ? (
-            sseResponse ? (
+            binaryResponse ? (
+              <div className="response-binary-panel">
+                <p className="response-binary-title">{t('response.binaryTitle')}</p>
+                <p className="response-binary-meta">
+                  {t('response.binaryMeta')
+                    .replace('{name}', response.fileName || 'download.bin')
+                    .replace('{size}', formatBytes(getResponseBodyBytes(response)))}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-send"
+                  disabled={saving}
+                  onClick={() => void handleSave()}
+                >
+                  {saving ? t('response.saving') : t('response.saveAs')}
+                </button>
+              </div>
+            ) : sseResponse ? (
               <StreamResponseView body={response.body} stream={streamState} />
             ) : (
               <CodeEditor

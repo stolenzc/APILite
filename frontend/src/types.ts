@@ -73,6 +73,12 @@ export interface HttpResponse {
   body: string;
   raw?: string;
   durationMs: number;
+  /** True when body is binary (xlsx, octet-stream, etc.); use bodyBase64 to save. */
+  bodyIsBinary?: boolean;
+  /** Base64-encoded raw response bytes for binary downloads. */
+  bodyBase64?: string;
+  /** Suggested filename from Content-Disposition or Content-Type. */
+  fileName?: string;
 }
 
 export interface TreeFolder {

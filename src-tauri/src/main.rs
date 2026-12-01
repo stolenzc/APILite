@@ -87,9 +87,9 @@ async fn send_request_stream(
     binary_data_base64: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn(async move {
-        let _ = http_client::send_stream(
-            window,
-            stream_id,
+        if let Err(err) = http_client::send_stream(
+            window.clone(),
+            stream_id.clone(),
             http_client::SendRequest {
                 method,
                 url,
@@ -102,9 +102,56 @@ async fn send_request_stream(
                 binary_data_base64,
             },
         )
-        .await;
+        .await
+        {
+            let headers: HashMap<String, String> = HashMap::new();
+            let _ = window.emit(
+                "http-stream-meta",
+                http_client::StreamMeta {
+                    stream_id: stream_id.clone(),
+                    status: 0,
+                    status_text: "Error".to_string(),
+                    headers: headers.clone(),
+                    request_raw: String::new(),
+                },
+            );
+            let _ = window.emit(
+                "http-stream-chunk",
+                http_client::StreamChunk {
+                    stream_id: stream_id.clone(),
+                    chunk: err.clone(),
+                },
+            );
+            let raw = format!("HTTP/1.1 0 Error\r\n\r\n{err}");
+            let _ = window.emit(
+                "http-stream-done",
+                http_client::StreamDone {
+                    stream_id,
+                    raw,
+                    duration_ms: 0,
+                    body: Some(err),
+                    body_is_binary: false,
+                    body_base64: None,
+                    file_name: None,
+                },
+            );
+        }
     });
     Ok(())
+}
+
+#[tauri::command]
+fn write_bytes_file(path: String, data_base64: String) -> Result<(), String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let bytes = STANDARD
+        .decode(data_base64.trim())
+        .map_err(|e| format!("Invalid base64: {e}"))?;
+    if let Some(parent) = std::path::Path::new(&path).parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
+    std::fs::write(&path, bytes).map_err(|e| format!("Failed to write file: {e}"))
 }
 
 #[tauri::command]
@@ -425,6 +472,7 @@ fn main() {
             after_scripts_read_source,
             scripts_run_after,
             scripts_stop_daemon,
+            write_bytes_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
